@@ -426,10 +426,10 @@ export function movementDescription(title, category) {
 export function fundMovements(income, expenses) {
   const rows = []
   for (const row of income || []) {
-    rows.push({ id: row.id, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0) })
+    rows.push({ id: row.id, cid: row.cid, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0) })
   }
   for (const row of expenses || []) {
-    rows.push({ id: row.id, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0) })
+    rows.push({ id: row.id, familyAccountId: row.familyAccountId, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0) })
   }
   return rows.filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date))
 }

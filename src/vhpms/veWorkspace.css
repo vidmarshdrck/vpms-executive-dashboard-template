@@ -96,6 +96,18 @@
   font-weight: 600;
 }
 
+.vh-app .ve-pages .ve-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 16px; }
+.vh-app .ve-pages .ve-filter { display: grid; gap: 5px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.vh-app .ve-pages .ve-filter select { min-width: 150px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text-primary); font: inherit; }
+.vh-app .ve-pages .ve-filter select:focus-visible { outline: 2px solid #1454c0; outline-offset: 2px; }
+.vh-app .ve-pages .ve-account-analysis { display: grid; gap: 16px; margin-bottom: 16px; }
+.vh-app .ve-pages .ve-leader-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.vh-app .ve-pages .ve-leader-grid > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.vh-app .ve-pages .ve-leader-grid strong { overflow-wrap: anywhere; font-weight: 650; color: var(--text-primary); }
+.vh-app .ve-pages .ve-leader-grid .num { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.vh-app .ve-pages .ve-marketing-health { margin-bottom: 16px; }
+.vh-app .ve-pages .ve-marketing-health p { margin: 16px 0 0; }
+
 .vh-app .ve-pages .ve-search {
   position: relative;
   display: flex;
@@ -179,6 +191,7 @@
 @media (max-width: 900px) {
   .vh-app .ve-pages .ve-summary { grid-template-columns: 1fr 1fr; }
   .vh-app .ve-pages .ve-summary .card:nth-child(5) { grid-column: 1 / -1; }
+  .vh-app .ve-pages .ve-leader-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .vh-app .ve-pages .ve-customer-table { display: none; }
@@ -191,4 +204,5 @@
 @media (max-width: 480px) {
   .vh-app .ve-pages .ve-summary .stat-num { font-size: 22px; }
   .vh-app .ve-pages .ve-search { max-width: none; flex-basis: 100%; }
+  .vh-app .ve-pages .ve-leader-grid { grid-template-columns: 1fr; }
 }

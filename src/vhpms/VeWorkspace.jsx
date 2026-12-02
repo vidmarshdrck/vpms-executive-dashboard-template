@@ -9,6 +9,8 @@ import { formatMoney } from './bankBudget.js'
 import { StandardMarketing, StandardOverview } from './businessPanels.jsx'
 import { glanceFromVe } from './businessSources.js'
 import { useReportingPeriod } from './TimeframePopover.jsx'
+import { periodBounds } from './reportingPeriod.js'
+import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssociation } from './veDashboardMetrics.js'
 import { COPY, activeCustomerCount, buildWorkspace, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, moneySoFar, paymentAccounts, receivedInPeriod, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
@@ -337,13 +339,19 @@ export function ProviderReconciliation({ model }) {
 
 function FamilyAccounts({ model }) {
   const [account, setAccount] = useState(null)
+  const [query, setQuery] = useState('')
+  const [activity, setActivity] = useState('All')
   const closeAccount = useCallback(() => setAccount(null), [])
   const period = useReportingPeriod(model.today)
   const ordersReadable = model.access.orders === 'ok' || model.access.orders === 'empty'
   const received = ordersReadable ? receivedInPeriod(model.income, period) : null
   const message = accessMessage(model.access.familyAccounts, COPY.familyEmpty, COPY.familyBlocked)
   const plansMessage = accessMessage(model.access.products, COPY.plansEmpty, COPY.plansEmpty)
-  const rows = [...model.accounts].sort((a, b) => a.owner.localeCompare(b.owner) || a.plan.localeCompare(b.plan) || a.id.localeCompare(b.id))
+  const rows = [...model.accounts].filter((row) => {
+    const matchesActivity = activity === 'All' || row.activity === activity
+    const text = [row.owner, row.plan, row.id, row.names].join(' ').toLowerCase()
+    return matchesActivity && text.includes(query.trim().toLowerCase())
+  }).sort((a, b) => a.owner.localeCompare(b.owner) || a.plan.localeCompare(b.plan) || a.id.localeCompare(b.id))
   return (
     <div className="family-accounts">
       <h2 className="sr-only">Family accounts</h2>
@@ -357,7 +365,11 @@ function FamilyAccounts({ model }) {
       <FamilyModal account={account} onClose={closeAccount} />
       {message ? <Message>{message}</Message> : (
         <Panel title="Family accounts">
-          <AccountTable accounts={rows} empty={COPY.familyEmpty} onOpen={setAccount} />
+          <div className="ve-toolbar">
+            <SearchField id="ve-family-search" label="Search family accounts" placeholder="Search owner, plan or member" value={query} onChange={setQuery} />
+            <label className="ve-filter">Status <select aria-label="Filter family accounts by status" value={activity} onChange={(event) => setActivity(event.target.value)}><option>All</option><option>Active</option><option>Inactive</option></select></label>
+          </div>
+          <AccountTable accounts={rows} empty={query || activity !== 'All' ? 'No family accounts match these filters.' : COPY.familyEmpty} onOpen={setAccount} />
         </Panel>
       )}
       <Panel title="Plans">
@@ -473,11 +485,24 @@ function Accounts({ model }) {
   const access = model.access.bankAccounts
   const readable = access === 'ok' || access === 'empty'
   const rows = readable && access === 'ok' ? paymentAccounts(model.bankAccounts, model.bankTransactions) : []
+  const period = useReportingPeriod(model.today)
+  const { start, end } = periodBounds(period)
+  const performance = accountPerformance(rows, model.bankTransactions, start, end)
   return (
     <>
       <h2 className="sr-only">Accounts</h2>
       {!readable ? <Message>{accessMessage(access, '', COPY.bankAccountsBlocked)}</Message> : (
         rows.length ? (
+          <>
+          <div className="ve-account-analysis" aria-label="Fund account performance">
+            {['ZMW', 'USD'].map((currency) => {
+              const ranked = accountLeaders(performance, currency)
+              if (!ranked.cash) return null
+              return <section key={currency} className="card"><div className="card-head"><h2>{currency} account leaders · {period.label}</h2></div><div className="card-body ve-leader-grid">
+                {[["Most active", ranked.active, 'activity'], ["Most income", ranked.income, 'income'], ["Most expenses", ranked.expenses, 'expenses'], ["Most cash", ranked.cash, 'balance']].map(([title, account, field]) => <div key={title}><span className="stat-desc">{title}</span><strong>{account?.name || '—'}</strong><span className="num">{account ? field === 'activity' ? `${account.activity} transactions` : currency === 'USD' ? formatMoney(account[field], currency) : formatK(account[field]) : '—'}</span></div>)}
+              </div></section>
+            })}
+          </div>
           <section className="card">
             <div className="card-body">
               <ul className="record-cards">
@@ -492,7 +517,7 @@ function Accounts({ model }) {
                 ))}
               </ul>
             </div>
-          </section>
+          </section></>
         ) : <Message>{COPY.paymentAccountsEmpty}</Message>
       )}
     </>
@@ -500,17 +525,29 @@ function Accounts({ model }) {
 }
 
 function Funds({ model }) {
+  const [view, setView] = useState('Calendar')
   const period = useReportingPeriod(model.today)
   const ordersReadable = model.access.orders === 'ok' || model.access.orders === 'empty'
   const expensesReadable = model.access.expenses === 'ok' || model.access.expenses === 'empty'
   const movements = fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : [])
   const groups = fundsGrouped(fundsInPeriod(movements, period))
+  const allRows = groups.flatMap((month) => month.dates.flatMap((day) => day.rows))
   return (
     <>
       <h2 className="sr-only">Funds</h2>
       {!ordersReadable && <Message>{accessMessage(model.access.orders, '', COPY.ordersBlocked)}</Message>}
       {!expensesReadable && <Message>{accessMessage(model.access.expenses, '', COPY.expensesBlocked)}</Message>}
-      {groups.length ? groups.map((month) => (
+      <div className="ve-toolbar" role="group" aria-label="Funds view">
+        {['Table', 'Calendar'].map((option) => <button key={option} type="button" className={`btn ${view === option ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={view === option} onClick={() => setView(option)}>{option}</button>)}
+      </div>
+      {view === 'Table' && allRows.length ? <Panel title="Transactions"><DataTable rows={allRows} empty={COPY.fundsPeriodEmpty} columns={[
+        { key: 'date', label: 'Date', cell: (row) => paymentDate(row.date) },
+        { key: 'description', label: 'Details', cell: (row) => row.description },
+        { key: 'direction', label: 'Flow', cell: (row) => row.direction === 'in' ? 'Income' : 'Expense' },
+        { key: 'family', label: 'Family / slot', cell: (row) => transactionAssociation(row, model.accounts) },
+        { key: 'amount', label: 'Amount', className: 'num', cell: (row) => formatK(row.direction === 'in' ? row.amount : -row.amount) },
+      ]} /></Panel> : null}
+      {view === 'Calendar' && groups.length ? groups.map((month) => (
         <section key={month.month} className="ve-month" aria-label={month.label}>
           <h3>{month.label}</h3>
           {month.dates.map((day) => (
@@ -525,7 +562,7 @@ function Funds({ model }) {
             </div>
           ))}
         </section>
-      )) : (ordersReadable || expensesReadable) && <Message>{COPY.fundsPeriodEmpty}</Message>}
+      )) : !groups.length && (ordersReadable || expensesReadable) && <Message>{COPY.fundsPeriodEmpty}</Message>}
     </>
   )
 }
@@ -560,7 +597,16 @@ function Budget({ model }) {
 }
 
 function Marketing({ model }) {
-  return <StandardMarketing model={glanceFromVe(model)} />
+  const ltv = model.access.orders === 'ok' ? observedRevenueLtv(model.income) : null
+  const cac = model.access.marketingSpend === 'ok' ? model.acquisition.value : null
+  const status = ltvCacStatus(ltv, cac)
+  return <>
+    <section className="card ve-marketing-health"><div className="card-head"><h2>Customer value and acquisition</h2></div><div className="card-body">
+      <div className="ve-leader-grid"><div><span className="stat-desc">Observed revenue per paying customer</span><strong>{ltv == null ? '—' : formatK(ltv)}</strong></div><div><span className="stat-desc">Customer acquisition cost</span><strong>{cac == null ? '—' : formatK(cac)}</strong></div><div><span className="stat-desc">LTV target · at least 3 × CAC</span><strong>{status === 'meets-target' ? 'Meets target' : status === 'below-target' ? 'Below target' : 'Insufficient data'}</strong></div></div>
+      <p className="stat-desc">Revenue value uses recorded customer payments. CAC uses recorded marketing spend and conversions; campaign attribution is not yet linked to individual customers.</p>
+    </div></section>
+    <StandardMarketing model={glanceFromVe(model)} />
+  </>
 }
 
 export default function VeWorkspace({ token = '', model = null, today, loadWorkspace }) {
@@ -587,10 +633,10 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
 function VePages({ view }) {
   return (
     <div className="wrap biz ve-pages">
-      <SlideTabs label="VE sections" tabs={['Overview', 'Family Accounts', 'Customers', 'Funds', 'Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']}>
+      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']}>
         <div><Overview model={view} /></div>
-        <div><FamilyAccounts model={view} /></div>
         <div><Customers model={view} /></div>
+        <div><FamilyAccounts model={view} /></div>
         <div><Funds model={view} /></div>
         <div><Accounts model={view} /></div>
         <div><Budget model={view} /></div>

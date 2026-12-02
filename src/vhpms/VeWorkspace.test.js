@@ -68,7 +68,7 @@ function renderHome(id = 've', books = emptyBooks()) {
 
 test('the VE pages render mapped records', () => {
   const html = renderWorkspace(workspaceModel())
-  for (const title of ['Overview', 'Family Accounts', 'Customers', 'Funds', 'Accounts', 'Budgets', 'Marketing']) {
+  for (const title of ['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', 'Budgets', 'Marketing']) {
     assert.match(html, new RegExp(`<span>${title}</span></button>`))
   }
   assert.match(html, /Account owner/)
