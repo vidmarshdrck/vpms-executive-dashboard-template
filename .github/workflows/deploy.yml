@@ -2,9 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [main, codex/ve-dashboard-workflow]
   workflow_dispatch:
 
 permissions:
@@ -18,8 +16,6 @@ concurrency:
 
 jobs:
   deploy:
-    # PR builds publish only to this repository's GitHub Pages URL. The
-    # vidmar.tech/vhpms/ VPS release is a separate manual deployment.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -27,16 +23,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
-
       - name: Install dependencies
         run: npm ci
-
       - name: Build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
@@ -46,15 +39,12 @@ jobs:
           VITE_VHPMS_USER_EMAILS: ${{ vars.VITE_VHPMS_USER_EMAILS }}
           VITE_VHPMS_SMS_URL: ${{ vars.VITE_VHPMS_SMS_URL }}
         run: npm run build
-
       - name: Setup Pages
         uses: actions/configure-pages@v5
-
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: './dist'
-
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

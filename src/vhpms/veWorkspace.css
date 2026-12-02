@@ -107,31 +107,6 @@
 .vh-app .ve-pages .ve-leader-grid .num { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .vh-app .ve-pages .ve-marketing-health { margin-bottom: 16px; }
 .vh-app .ve-pages .ve-marketing-health p { margin: 16px 0 0; }
-.vh-app .ve-pages .ve-entry-panel { margin: 16px 0; }
-.vh-app .ve-pages .ve-entry-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.vh-app .ve-pages .ve-entry-heading h2 { margin: 0; }
-.vh-app .ve-pages .ve-entry-list { margin: 0; padding: 0; list-style: none; }
-.vh-app .ve-pages .ve-entry-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.vh-app .ve-pages .ve-entry-list li:last-child { border-bottom: 0; }
-.vh-app .ve-pages .ve-entry-list strong { font-weight: 600; overflow-wrap: anywhere; }
-.vh-app .ve-pages .ve-entry-error { color: #a51d21; font-weight: 600; }
-.vh-app .ve-pages .ve-budget-compare { display: grid; gap: 14px; margin: 16px 0; }
-.vh-app .ve-pages .ve-budget-row { display: grid; gap: 5px; }
-.vh-app .ve-pages .ve-budget-row span { color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
-.vh-app .ve-pages .ve-budget-bars { display: grid; gap: 3px; }
-.vh-app .ve-pages .ve-budget-bars i,.vh-app .ve-pages .ve-budget-bars b { display: block; height: 8px; border-radius: 4px; }
-.vh-app .ve-pages .ve-budget-bars i { background: var(--brand, #1454c0); }
-.vh-app .ve-pages .ve-budget-bars b { background: var(--rag-amber, #b3791a); }
-.ve-entry-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(9 27 57 / .55); }
-.ve-entry-dialog { width: min(680px, 100%); max-height: min(90vh, 900px); overflow-y: auto; border-radius: 14px; background: #fff; color: #172b4a; padding: 24px; box-shadow: 0 20px 60px rgb(0 0 0 / .24); }
-.ve-entry-dialog .ve-entry-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ve-entry-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
-.ve-entry-field { display: grid; gap: 5px; min-width: 0; color: #334766; font-size: 14px; font-weight: 600; }
-.ve-entry-field input,.ve-entry-field select,.ve-entry-field textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #b9c8d9; border-radius: 10px; background: #fff; color: #172b4a; font: inherit; }
-.ve-entry-field textarea { resize: vertical; }
-.ve-entry-field :is(input,select,textarea):focus-visible { outline: 2px solid #1454c0; outline-offset: 2px; }
-.ve-entry-form > p,.ve-entry-actions { grid-column: 1 / -1; }
-.ve-entry-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 
 .vh-app .ve-pages .ve-search {
   position: relative;
@@ -219,7 +194,6 @@
   .vh-app .ve-pages .ve-leader-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .ve-entry-form { grid-template-columns: 1fr; }
   .vh-app .ve-pages .ve-customer-table { display: none; }
   .vh-app .ve-pages .ve-customer-cards { display: block; }
   .vh-app .ve-pages .month-strip { grid-template-columns: 1fr; }
