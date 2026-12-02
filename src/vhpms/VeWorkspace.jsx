@@ -5,13 +5,13 @@ import SlideTabs from './SlideTabs.jsx'
 import { PageFooter } from './Donut.jsx'
 import { VeFormat } from './veFormat.js'
 import { ColumnLabel } from './icons.jsx'
-import { formatMoney } from './bankBudget.js'
+import { categoryLabel, formatMoney } from './bankBudget.js'
 import { StandardMarketing, StandardOverview } from './businessPanels.jsx'
 import { glanceFromVe } from './businessSources.js'
 import { useReportingPeriod } from './TimeframePopover.jsx'
 import { periodBounds } from './reportingPeriod.js'
 import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssociation } from './veDashboardMetrics.js'
-import { COPY, activeCustomerCount, buildWorkspace, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, moneySoFar, paymentAccounts, receivedInPeriod, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
+import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, moneySoFar, paymentAccounts, receivedInPeriod, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
 function Panel({ title, children, note }) {
@@ -481,16 +481,38 @@ function moneyLabel(account) {
   return account.currency === 'USD' ? formatMoney(account.balance, 'USD') : formatK(account.balance)
 }
 
-function Accounts({ model }) {
+function Accounts({ model, token }) {
   const access = model.access.bankAccounts
   const readable = access === 'ok' || access === 'empty'
-  const rows = readable && access === 'ok' ? paymentAccounts(model.bankAccounts, model.bankTransactions) : []
+  const [newAccounts, setNewAccounts] = useState([])
+  const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState('')
+  const rows = [...(readable && access === 'ok' ? paymentAccounts(model.bankAccounts, model.bankTransactions) : []), ...newAccounts]
+  async function addAccount(event) {
+    event.preventDefault()
+    if (saving) return
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const label = String(values.label || '').trim()
+    if (!label) { setProblem('Enter an account name.'); return }
+    if (rows.some((row) => row.name.toLowerCase() === label.toLowerCase() && row.currency === values.currency)) { setProblem('This account name and currency already exist.'); return }
+    const client = createVeClient(import.meta.env, token)
+    if (!client) { setProblem('Sign in to add a fund account.'); return }
+    setSaving(true); setProblem('')
+    try {
+      const result = await client.from('ve_bank_accounts').insert({ label, bank: values.bank, currency: values.currency, account_last4: String(values.account_last4 || '').trim() || null, opening_balance: values.opening_balance === '' ? null : Number(values.opening_balance) }).select('id,label,bank,currency,account_last4,opening_balance').single()
+      if (result.error) { setProblem(`Could not add account: ${result.error.message}`); return }
+      setNewAccounts((old) => [...old, { id: String(result.data.id), name: result.data.label, currency: result.data.currency, last4: result.data.account_last4, balance: result.data.opening_balance == null ? null : Number(result.data.opening_balance) }])
+      setAdding(false)
+    } catch (error) { setProblem(`Could not add account: ${error.message}`) } finally { setSaving(false) }
+  }
   const period = useReportingPeriod(model.today)
   const { start, end } = periodBounds(period)
   const performance = accountPerformance(rows, model.bankTransactions, start, end)
   return (
     <>
       <h2 className="sr-only">Accounts</h2>
+      {readable && token ? <section className="card ve-account-add"><div className="card-head"><h2>Fund accounts</h2><button type="button" className="btn btn-primary" onClick={() => { setAdding((old) => !old); setProblem('') }}>{adding ? 'Cancel' : 'Add fund account'}</button></div>{adding && <div className="card-body"><form onSubmit={addAccount} className="ve-account-form"><label>Name<input name="label" required placeholder="e.g. First Capital Bank Dollar" /></label><label>Provider<select name="bank"><option>Airtel</option><option>MTN</option><option>FNB</option><option>First Capital Bank</option></select></label><label>Currency<select name="currency"><option>ZMW</option><option>USD</option></select></label><label>Last four digits<input name="account_last4" inputMode="numeric" maxLength="4" /></label><label>Opening balance<input name="opening_balance" type="number" step="0.01" placeholder="Unknown" /></label><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save account'}</button></form>{problem && <p role="alert" className="ve-form-error">{problem}</p>}</div>}</section> : null}
       {!readable ? <Message>{accessMessage(access, '', COPY.bankAccountsBlocked)}</Message> : (
         rows.length ? (
           <>
@@ -529,7 +551,10 @@ function Funds({ model }) {
   const period = useReportingPeriod(model.today)
   const ordersReadable = model.access.orders === 'ok' || model.access.orders === 'empty'
   const expensesReadable = model.access.expenses === 'ok' || model.access.expenses === 'empty'
-  const movements = fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : [])
+  const bankReadable = model.access.bankTransactions === 'ok' || model.access.bankTransactions === 'empty'
+  const bankAccounts = new Map(model.bankAccounts.map((account) => [account.id, account]))
+  const bankMovements = bankReadable ? model.bankTransactions.map((row) => ({ id: `bank-${row.id}`, date: row.date, description: row.description || row.reference || 'Bank transaction', direction: row.amount >= 0 ? 'in' : 'out', amount: Math.abs(row.amount), currency: bankAccounts.get(row.accountId)?.currency || 'ZMW', source: 'Bank' })) : []
+  const movements = [...fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : []).map((row) => ({ ...row, source: row.direction === 'in' ? 'Order' : 'Expense' })), ...bankMovements]
   const groups = fundsGrouped(fundsInPeriod(movements, period))
   const allRows = groups.flatMap((month) => month.dates.flatMap((day) => day.rows))
   return (
@@ -537,15 +562,17 @@ function Funds({ model }) {
       <h2 className="sr-only">Funds</h2>
       {!ordersReadable && <Message>{accessMessage(model.access.orders, '', COPY.ordersBlocked)}</Message>}
       {!expensesReadable && <Message>{accessMessage(model.access.expenses, '', COPY.expensesBlocked)}</Message>}
+      {!bankReadable && <Message>{accessMessage(model.access.bankTransactions, '', COPY.bankTxnsBlocked)}</Message>}
       <div className="ve-toolbar" role="group" aria-label="Funds view">
         {['Table', 'Calendar'].map((option) => <button key={option} type="button" className={`btn ${view === option ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={view === option} onClick={() => setView(option)}>{option}</button>)}
       </div>
       {view === 'Table' && allRows.length ? <Panel title="Transactions"><DataTable rows={allRows} empty={COPY.fundsPeriodEmpty} columns={[
         { key: 'date', label: 'Date', cell: (row) => paymentDate(row.date) },
         { key: 'description', label: 'Details', cell: (row) => row.description },
+        { key: 'source', label: 'Source', cell: (row) => row.source },
         { key: 'direction', label: 'Flow', cell: (row) => row.direction === 'in' ? 'Income' : 'Expense' },
         { key: 'family', label: 'Family / slot', cell: (row) => transactionAssociation(row, model.accounts) },
-        { key: 'amount', label: 'Amount', className: 'num', cell: (row) => formatK(row.direction === 'in' ? row.amount : -row.amount) },
+        { key: 'amount', label: 'Amount', className: 'num', cell: (row) => row.currency === 'USD' ? formatMoney((row.direction === 'in' ? 1 : -1) * row.amount, 'USD') : formatK((row.direction === 'in' ? 1 : -1) * row.amount) },
       ]} /></Panel> : null}
       {view === 'Calendar' && groups.length ? groups.map((month) => (
         <section key={month.month} className="ve-month" aria-label={month.label}>
@@ -555,21 +582,31 @@ function Funds({ model }) {
               <h4>{paymentDate(day.date)}</h4>
               {day.rows.map((row) => (
                 <div key={row.id} className="ve-move">
-                  <div><strong>{row.description}</strong><p className="stat-desc">{transactionAssociation(row, model.accounts)}</p></div>
-                  <span className={row.direction === 'in' ? 'num ve-in' : 'num'}>{row.direction === 'in' ? `+${formatK(row.amount)}` : formatK(-row.amount)}</span>
+                  <div><strong>{row.description}</strong><p className="stat-desc">{row.source} · {transactionAssociation(row, model.accounts)}</p></div>
+                  <span className={row.direction === 'in' ? 'num ve-in' : 'num'}>{row.currency === 'USD' ? formatMoney((row.direction === 'in' ? 1 : -1) * row.amount, 'USD') : row.direction === 'in' ? `+${formatK(row.amount)}` : formatK(-row.amount)}</span>
                 </div>
               ))}
             </div>
           ))}
         </section>
-      )) : !groups.length && (ordersReadable || expensesReadable) && <Message>{COPY.fundsPeriodEmpty}</Message>}
+      )) : !groups.length && (ordersReadable || expensesReadable || bankReadable) && <Message>{COPY.fundsPeriodEmpty}</Message>}
     </>
   )
 }
 
 function Budget({ model }) {
+  const [category, setCategory] = useState('')
   const week = subscriptionsThisWeek(model.accounts, model.products, model.budget, model.today)
   const blocked = accessMessage(model.access.familyAccounts, '', COPY.familyBlocked)
+  const month = model.budget.actual.latest?.month || model.today.slice(0, 7)
+  const categories = [...new Set(['ve_provider_subscription', 'bank_charges', ...model.bankTransactions.map((row) => row.category)].filter(Boolean))]
+  const comparisons = categories.map((key) => {
+    const planned = key === 've_provider_subscription' && model.budget.projection != null
+      ? Math.max(model.budget.projection - model.budget.charges.average, 0)
+      : key === 'bank_charges' ? model.budget.charges.average : null
+    const actual = model.bankTransactions.filter((row) => row.category === key && row.date.startsWith(month) && row.amount < 0).reduce((sum, row) => sum - row.amount, 0)
+    return { key, planned, actual }
+  }).filter((row) => !category || row.key === category)
   return (
     <>
       <h2 className="sr-only">Budgets</h2>
@@ -592,6 +629,16 @@ function Budget({ model }) {
           </div>
         </section>
       )}
+      <section className="card ve-budget-comparison">
+        <div className="card-head"><h2>Budget compared with spending · {month}</h2></div>
+        <div className="card-body">
+          <p className="stat-desc">Planned values use VE’s current provider cost projection and average bank charges. Actual values use recorded bank debits. Categories without a stored budget show actual spending only.</p>
+          <label className="ve-filter">Category <select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((key) => <option key={key} value={key}>{categoryLabel(key)}</option>)}</select></label>
+          {model.access.bankTransactions !== 'ok' && model.access.bankTransactions !== 'empty' ? <Message>{COPY.bankTxnsBlocked}</Message> : comparisons.length ? <div className="ve-budget-rows">
+            {comparisons.map((row) => { const max = Math.max(row.planned || 0, row.actual, 1); return <div key={row.key} className="ve-budget-row"><strong>{categoryLabel(row.key)}</strong><span className="stat-desc">Projected {row.planned == null ? 'Not available' : formatK(row.planned)} · Actual {formatK(row.actual)}</span><div className="ve-budget-bars"><span style={{ width: `${(row.planned || 0) / max * 100}%` }} aria-label="Projected" /><span style={{ width: `${row.actual / max * 100}%` }} aria-label="Actual" /></div></div> })}
+          </div> : <Message>No bank transaction categories were returned.</Message>}
+        </div>
+      </section>
     </>
   )
 }
@@ -627,10 +674,10 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
   const failed = Boolean(token) && failureToken === token && !loaded
   const view = model || loaded || (failed ? buildWorkspace(emptySources('error'), clock) : (!token ? buildWorkspace(emptySources('signed-out'), clock) : null))
   if (!view) return <VeFormat><div className="wrap biz ve-pages"><p className="empty" role="status">{COPY.loading}</p><PageFooter /></div></VeFormat>
-  return <VeFormat><VePages view={view} /></VeFormat>
+  return <VeFormat><VePages view={view} token={token} /></VeFormat>
 }
 
-function VePages({ view }) {
+function VePages({ view, token }) {
   return (
     <div className="wrap biz ve-pages">
       <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']}>
@@ -638,7 +685,7 @@ function VePages({ view }) {
         <div><Customers model={view} /></div>
         <div><FamilyAccounts model={view} /></div>
         <div><Funds model={view} /></div>
-        <div><Accounts model={view} /></div>
+        <div><Accounts model={view} token={token} /></div>
         <div><Budget model={view} /></div>
         <div><Marketing model={view} /></div>
       </SlideTabs>

@@ -1,0 +1,33 @@
+name: VE pull request preview
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_VHPMS_AUTH_URL: ${{ vars.VITE_VHPMS_AUTH_URL }}
+          VITE_VHPMS_ADMIN_EMAIL: ${{ vars.VITE_VHPMS_ADMIN_EMAIL }}
+          VITE_VHPMS_USER_EMAILS: ${{ vars.VITE_VHPMS_USER_EMAILS }}
+          VITE_VHPMS_SMS_URL: ${{ vars.VITE_VHPMS_SMS_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ve-pr-preview
+          path: dist

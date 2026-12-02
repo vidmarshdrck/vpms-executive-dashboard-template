@@ -206,3 +206,16 @@
   .vh-app .ve-pages .ve-search { max-width: none; flex-basis: 100%; }
   .vh-app .ve-pages .ve-leader-grid { grid-template-columns: 1fr; }
 }
+.vh-app .ve-pages .ve-budget-comparison { margin: 16px 0; }
+.vh-app .ve-pages .ve-budget-comparison .ve-filter { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0; }
+.vh-app .ve-pages .ve-budget-rows { display: grid; gap: 18px; }
+.vh-app .ve-pages .ve-budget-row { display: grid; gap: 5px; }
+.vh-app .ve-pages .ve-budget-bars { display: grid; gap: 4px; }
+.vh-app .ve-pages .ve-budget-bars span { display: block; min-height: 8px; border-radius: 4px; }
+.vh-app .ve-pages .ve-budget-bars span:first-child { background: #2858a6; }
+.vh-app .ve-pages .ve-budget-bars span:last-child { background: #bd852e; }
+.vh-app .ve-pages .ve-account-add { margin: 16px 0; }
+.vh-app .ve-pages .ve-account-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 12px; }
+.vh-app .ve-pages .ve-account-form label { display: grid; gap: 5px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.vh-app .ve-pages .ve-account-form :is(input, select) { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text-primary); font: inherit; }
+.vh-app .ve-pages .ve-form-error { color: #a51d21; font-weight: 600; }
