@@ -21,12 +21,16 @@ jobs:
       - run: npm run lint
       - run: npm run build
         env:
+          VITE_BASE_PATH: /vhpms/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_VHPMS_AUTH_URL: ${{ vars.VITE_VHPMS_AUTH_URL }}
           VITE_VHPMS_ADMIN_EMAIL: ${{ vars.VITE_VHPMS_ADMIN_EMAIL }}
           VITE_VHPMS_USER_EMAILS: ${{ vars.VITE_VHPMS_USER_EMAILS }}
           VITE_VHPMS_SMS_URL: ${{ vars.VITE_VHPMS_SMS_URL }}
+      - name: Stamp release candidate
+        run: |
+          printf '{"commit":"%s","base":"/vhpms/","source":"PR #35 release candidate"}\n' '${{ github.event.pull_request.head.sha }}' > dist/deployment.json
       - uses: actions/upload-artifact@v4
         with:
           name: ve-pr-preview
