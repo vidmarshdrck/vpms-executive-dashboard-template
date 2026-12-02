@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +18,8 @@ concurrency:
 
 jobs:
   deploy:
+    # PR builds publish only to this repository's GitHub Pages URL. The
+    # vidmar.tech/vhpms/ VPS release is a separate manual deployment.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

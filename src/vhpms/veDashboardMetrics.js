@@ -21,6 +21,7 @@ export function accountLeaders(rows, currency) {
 // A current slot is only a current association; it is not proof of the
 // historical allocation of an older payment.
 export function transactionAssociation(row, familyAccounts) {
+  if (row.familyAccountId && row.slot) return `Family ${row.familyAccountId} · slot ${row.slot}`
   if (row.familyAccountId) return `Family ${row.familyAccountId} · slot not recorded`
   if (!row.cid) return 'Not linked'
   const matches = (familyAccounts || []).flatMap((account) => (account.members || []).filter((member) => member.cid === row.cid).map((member) => ({ account, member })))

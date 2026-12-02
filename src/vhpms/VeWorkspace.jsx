@@ -11,6 +11,7 @@ import { glanceFromVe } from './businessSources.js'
 import { useReportingPeriod } from './TimeframePopover.jsx'
 import { periodBounds } from './reportingPeriod.js'
 import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssociation } from './veDashboardMetrics.js'
+import { VeEntryPanel, useVeEntries } from './VeEntryTools.jsx'
 import { COPY, activeCustomerCount, buildWorkspace, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, moneySoFar, paymentAccounts, receivedInPeriod, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
@@ -481,13 +482,34 @@ function moneyLabel(account) {
   return account.currency === 'USD' ? formatMoney(account.balance, 'USD') : formatK(account.balance)
 }
 
-function Accounts({ model }) {
+function veFundAccounts(model, entries) {
+  const existing = model.access.bankAccounts === 'ok' ? paymentAccounts(model.bankAccounts, model.bankTransactions) : []
+  const added = entries.filter((entry) => entry.kind === 'account').map((entry) => ({ id: entry.id, name: entry.payload.label, currency: entry.payload.currency, last4: entry.payload.account_last4, balance: Number(entry.payload.opening_balance) || 0 }))
+  const movements = entries.filter((entry) => entry.kind === 'fund').flatMap((entry) => {
+    const p = entry.payload
+    const amount = Number(p.amount) || 0
+    const rows = p.account_id ? [{ accountId: p.account_id, amount: p.direction === 'income' ? amount : -amount }] : []
+    if (p.direction === 'transfer' && p.to_account_id) rows.push({ accountId: p.to_account_id, amount: Number(p.converted_usd) || amount })
+    return rows
+  })
+  return [...existing, ...added].map((account) => ({ ...account, balance: account.balance == null ? null : account.balance + movements.filter((row) => String(row.accountId) === String(account.id)).reduce((sum, row) => sum + row.amount, 0) }))
+}
+
+function Accounts({ model, entries = [] }) {
   const access = model.access.bankAccounts
   const readable = access === 'ok' || access === 'empty'
-  const rows = readable && access === 'ok' ? paymentAccounts(model.bankAccounts, model.bankTransactions) : []
+  const rows = veFundAccounts(model, entries)
   const period = useReportingPeriod(model.today)
   const { start, end } = periodBounds(period)
-  const performance = accountPerformance(rows, model.bankTransactions, start, end)
+  const entryTransactions = entries.filter((entry) => entry.kind === 'fund').flatMap((entry) => {
+    const p = entry.payload
+    const date = String(p.occurred_at).slice(0, 10)
+    const amount = Number(p.amount) || 0
+    const rows = p.account_id ? [{ id: entry.id, accountId: p.account_id, date, amount: p.direction === 'income' ? amount : -amount }] : []
+    if (p.direction === 'transfer' && p.to_account_id) rows.push({ id: `${entry.id}-destination`, accountId: p.to_account_id, date, amount: Number(p.converted_usd) || amount })
+    return rows
+  })
+  const performance = accountPerformance(rows, [...model.bankTransactions, ...entryTransactions], start, end)
   return (
     <>
       <h2 className="sr-only">Accounts</h2>
@@ -524,12 +546,13 @@ function Accounts({ model }) {
   )
 }
 
-function Funds({ model }) {
+function Funds({ model, entries = [] }) {
   const [view, setView] = useState('Calendar')
   const period = useReportingPeriod(model.today)
   const ordersReadable = model.access.orders === 'ok' || model.access.orders === 'empty'
   const expensesReadable = model.access.expenses === 'ok' || model.access.expenses === 'empty'
-  const movements = fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : [])
+  const recorded = entries.filter((entry) => entry.kind === 'fund').map((entry) => ({ id: entry.id, date: String(entry.payload.occurred_at).slice(0, 10), description: entry.payload.description || 'Fund entry', direction: entry.payload.direction, amount: Number(entry.payload.amount) || 0, currency: entry.payload.from_currency || 'ZMW', familyAccountId: entry.payload.family_id, slot: entry.payload.slot }))
+  const movements = [...fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : []), ...recorded]
   const groups = fundsGrouped(fundsInPeriod(movements, period))
   const allRows = groups.flatMap((month) => month.dates.flatMap((day) => day.rows))
   return (
@@ -543,9 +566,9 @@ function Funds({ model }) {
       {view === 'Table' && allRows.length ? <Panel title="Transactions"><DataTable rows={allRows} empty={COPY.fundsPeriodEmpty} columns={[
         { key: 'date', label: 'Date', cell: (row) => paymentDate(row.date) },
         { key: 'description', label: 'Details', cell: (row) => row.description },
-        { key: 'direction', label: 'Flow', cell: (row) => row.direction === 'in' ? 'Income' : 'Expense' },
+        { key: 'direction', label: 'Flow', cell: (row) => row.direction === 'in' || row.direction === 'income' ? 'Income' : row.direction === 'transfer' ? 'Transfer' : 'Expense' },
         { key: 'family', label: 'Family / slot', cell: (row) => transactionAssociation(row, model.accounts) },
-        { key: 'amount', label: 'Amount', className: 'num', cell: (row) => formatK(row.direction === 'in' ? row.amount : -row.amount) },
+        { key: 'amount', label: 'Amount', className: 'num', cell: (row) => row.currency === 'USD' ? formatMoney((row.direction === 'in' || row.direction === 'income' ? 1 : -1) * row.amount, 'USD') : formatK((row.direction === 'in' || row.direction === 'income' ? 1 : -1) * row.amount) },
       ]} /></Panel> : null}
       {view === 'Calendar' && groups.length ? groups.map((month) => (
         <section key={month.month} className="ve-month" aria-label={month.label}>
@@ -555,8 +578,8 @@ function Funds({ model }) {
               <h4>{paymentDate(day.date)}</h4>
               {day.rows.map((row) => (
                 <div key={row.id} className="ve-move">
-                  <strong>{row.description}</strong>
-                  <span className={row.direction === 'in' ? 'num ve-in' : 'num'}>{row.direction === 'in' ? `+${formatK(row.amount)}` : formatK(-row.amount)}</span>
+                  <div><strong>{row.description}</strong><p className="stat-desc">{transactionAssociation(row, model.accounts)}</p></div>
+                  <span className={row.direction === 'in' || row.direction === 'income' ? 'num ve-in' : 'num'}>{row.currency === 'USD' ? formatMoney((row.direction === 'in' || row.direction === 'income' ? 1 : -1) * row.amount, 'USD') : row.direction === 'in' || row.direction === 'income' ? `+${formatK(row.amount)}` : formatK(-row.amount)}</span>
                 </div>
               ))}
             </div>
@@ -614,6 +637,7 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
   const [remote, setRemote] = useState(null)
   const [remoteToken, setRemoteToken] = useState('')
   const [failureToken, setFailureToken] = useState('')
+  const entryState = useVeEntries(token)
   useEffect(() => {
     if (model != null || !token) return undefined
     let cancelled = false
@@ -627,20 +651,23 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
   const failed = Boolean(token) && failureToken === token && !loaded
   const view = model || loaded || (failed ? buildWorkspace(emptySources('error'), clock) : (!token ? buildWorkspace(emptySources('signed-out'), clock) : null))
   if (!view) return <VeFormat><div className="wrap biz ve-pages"><p className="empty" role="status">{COPY.loading}</p><PageFooter /></div></VeFormat>
-  return <VeFormat><VePages view={view} /></VeFormat>
+  return <VeFormat><VePages view={view} token={token} entryState={entryState} /></VeFormat>
 }
 
-function VePages({ view }) {
+function VePages({ view, token, entryState }) {
+  const { entries, error, add } = entryState
+  const fundAccounts = veFundAccounts(view, entries)
+  const families = [...view.accounts, ...entries.filter((entry) => entry.kind === 'family').map((entry) => ({ id: entry.id, owner: entry.payload.owner, product: entry.payload.product }))]
   return (
     <div className="wrap biz ve-pages">
       <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']}>
         <div><Overview model={view} /></div>
-        <div><Customers model={view} /></div>
-        <div><FamilyAccounts model={view} /></div>
-        <div><Funds model={view} /></div>
-        <div><Accounts model={view} /></div>
-        <div><Budget model={view} /></div>
-        <div><Marketing model={view} /></div>
+        <div><Customers model={view} /><VeEntryPanel kind="customer" token={token} entries={entries} error={error} onSave={add} /></div>
+        <div><FamilyAccounts model={view} /><VeEntryPanel kind="family" token={token} entries={entries} error={error} onSave={add} /></div>
+        <div><Funds model={view} entries={entries} /><VeEntryPanel kind="fund" token={token} entries={entries} error={error} onSave={add} accounts={fundAccounts} families={families} /></div>
+        <div><Accounts model={view} entries={entries} /><VeEntryPanel kind="account" token={token} entries={entries} error={error} onSave={add} /></div>
+        <div><Budget model={view} /><VeEntryPanel kind="budget" token={token} entries={entries} error={error} onSave={add} expenses={view.expenses} /></div>
+        <div><Marketing model={view} /><VeEntryPanel kind="post" token={token} entries={entries} error={error} onSave={add} /></div>
       </SlideTabs>
       <PageFooter />
     </div>
