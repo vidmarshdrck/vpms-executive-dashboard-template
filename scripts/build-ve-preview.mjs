@@ -30,11 +30,9 @@ await writeFile(new URL('index.html', output), `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>VE dashboard · GitHub preview</title>
     <link rel="stylesheet" href="${join(base, 'assets', stylesheet)}" />
-    <style>.ve-preview-notice{position:fixed;z-index:9999;right:16px;bottom:16px;max-width:280px;padding:10px 14px;border-radius:10px;background:#123a75;color:white;font:600 13px/1.4 system-ui;box-shadow:0 6px 24px #0003}</style>
   </head>
   <body>
     <div id="root"></div>
-    <div class="ve-preview-notice" role="note">GitHub preview · example data · no changes are saved</div>
     <script defer src="./preview.js"></script>
   </body>
 </html>

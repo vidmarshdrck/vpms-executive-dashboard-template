@@ -451,7 +451,7 @@ function Customers({ model }) {
                 { key: 'status', label: <ColumnLabel icon="activity">Status</ColumnLabel>, cell: (row) => <StatusMark value={row.status} /> },
                 { key: 'last', label: <ColumnLabel icon="receipt">Last payment</ColumnLabel>, cell: (row) => row.lastPayment?.date || 'No payment recorded' },
                 { key: 'lastAmount', label: <ColumnLabel icon="wallet">Last amount</ColumnLabel>, cell: (row) => row.lastPayment ? formatK(row.lastPayment.amount) : '—' },
-                { key: 'spent', label: <ColumnLabel icon="wallet">Total spent</ColumnLabel>, cell: (row) => formatK(row.totalSpent) },
+                { key: 'spent', label: <ColumnLabel icon="wallet">LTV</ColumnLabel>, cell: (row) => formatK(row.totalSpent) },
                 { key: 'whatsapp', label: <ColumnLabel icon="message">WhatsApp</ColumnLabel>, cell: (row) => <WhatsAppLink row={row} /> },
               ]}
             />
@@ -465,7 +465,7 @@ function Customers({ model }) {
                   </div>
                   <p className="record-meta">{row.products}</p>
                   <p className="record-meta">{row.lastPayment ? `Last payment ${paymentDate(row.lastPayment.date)} · ${formatK(row.lastPayment.amount)}` : 'No payment recorded'}</p>
-                  <p className="record-meta">Total spent {formatK(row.totalSpent)}</p>
+                  <p className="record-meta">LTV {formatK(row.totalSpent)}</p>
                   <WhatsAppLink row={row} />
                 </li>
               )) : <li className="record-card"><p className="empty">{emptyCopy}</p></li>}
@@ -482,11 +482,10 @@ function moneyLabel(account) {
   return account.currency === 'USD' ? formatMoney(account.balance, 'USD') : formatK(account.balance)
 }
 
-function Accounts({ model, token, onCreated }) {
+function Accounts({ model, token, onCreated, open, onClose }) {
   const access = model.access.bankAccounts
   const readable = access === 'ok' || access === 'empty'
   const [newAccounts, setNewAccounts] = useState([])
-  const [adding, setAdding] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const rows = [...(readable && access === 'ok' ? paymentAccounts(model.bankAccounts, model.bankTransactions) : []), ...newAccounts]
@@ -506,7 +505,7 @@ function Accounts({ model, token, onCreated }) {
       setNewAccounts((old) => [...old, { id: String(result.data.id), name: result.data.label, currency: result.data.currency, last4: result.data.account_last4, balance: result.data.opening_balance == null ? null : Number(result.data.opening_balance) }])
       await onCreated()
       setNewAccounts([])
-      setAdding(false)
+      onClose()
     } catch (error) { setProblem(`Could not add account: ${error.message}`) } finally { setSaving(false) }
   }
   const period = useReportingPeriod(model.today)
@@ -515,7 +514,7 @@ function Accounts({ model, token, onCreated }) {
   return (
     <>
       <h2 className="sr-only">Accounts</h2>
-      {readable && token ? <section className="card ve-account-add"><div className="card-head"><h2>Fund accounts</h2><button type="button" className="btn btn-primary" onClick={() => { setAdding((old) => !old); setProblem('') }}>{adding ? 'Cancel' : 'Add fund account'}</button></div>{adding && <div className="card-body"><form onSubmit={addAccount} className="ve-account-form"><label>Name<input name="label" required placeholder="e.g. First Capital Bank Dollar" /></label><label>Provider<select name="bank"><option>Airtel</option><option>MTN</option><option>FNB</option><option>First Capital Bank</option></select></label><label>Currency<select name="currency"><option>ZMW</option><option>USD</option></select></label><label>Last four digits<input name="account_last4" inputMode="numeric" maxLength="4" /></label><label>Opening balance<input name="opening_balance" type="number" step="0.01" placeholder="Unknown" /></label><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save account'}</button></form>{problem && <p role="alert" className="ve-form-error">{problem}</p>}</div>}</section> : null}
+      {readable && token && open ? <section className="card ve-account-add"><div className="card-head"><h2>New fund account</h2><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button></div><div className="card-body"><form onSubmit={addAccount} className="ve-account-form"><label>Name<input name="label" required placeholder="e.g. First Capital Bank Dollar" /></label><label>Provider<select name="bank"><option>Airtel</option><option>MTN</option><option>FNB</option><option>First Capital Bank</option></select></label><label>Currency<select name="currency"><option>ZMW</option><option>USD</option></select></label><label>Last four digits<input name="account_last4" inputMode="numeric" maxLength="4" /></label><label>Opening balance<input name="opening_balance" type="number" step="0.01" placeholder="Unknown" /></label><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save account'}</button></form>{problem && <p role="alert" className="ve-form-error">{problem}</p>}</div></section> : null}
       {!readable ? <Message>{accessMessage(access, '', COPY.bankAccountsBlocked)}</Message> : (
         rows.length ? (
           <>
@@ -688,16 +687,20 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
 }
 
 function VePages({ view, token, onCreated }) {
+  const [tab, setTab] = useState(0)
+  const [addOpen, setAddOpen] = useState(false)
+  const actions = { 1: 'Add customer', 2: 'Add family account', 3: 'Add transaction', 4: 'Add fund account', 5: 'Add budget', 6: 'Add planned post' }
+  const closeAdd = () => setAddOpen(false)
   return (
     <div className="wrap biz ve-pages">
-      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']}>
+      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { setTab(next); closeAdd() }} action={token && actions[tab] ? <button type="button" className="btn btn-primary" onClick={() => setAddOpen((value) => !value)}>{addOpen ? 'Cancel' : actions[tab]}</button> : null}>
         <div><Overview model={view} /></div>
-        <div><Customers model={view} /><AddCustomer token={token} model={view} onCreated={onCreated} /></div>
-        <div><FamilyAccounts model={view} /><AddFamilyAccount token={token} model={view} onCreated={onCreated} /></div>
-        <div><Funds model={view} /><AddFundTransaction token={token} model={view} onCreated={onCreated} /></div>
-        <div><Accounts model={view} token={token} onCreated={onCreated} /></div>
-        <div><Budget model={view} /><CategoryBudgets token={token} model={view} onCreated={onCreated} /></div>
-        <div><Marketing model={view} /><PlannedPosts token={token} model={view} onCreated={onCreated} /></div>
+        <div><AddCustomer token={token} model={view} onCreated={onCreated} open={tab === 1 && addOpen} onClose={closeAdd} /><Customers model={view} /></div>
+        <div><AddFamilyAccount token={token} model={view} onCreated={onCreated} open={tab === 2 && addOpen} onClose={closeAdd} /><FamilyAccounts model={view} /></div>
+        <div><AddFundTransaction token={token} model={view} onCreated={onCreated} open={tab === 3 && addOpen} onClose={closeAdd} /><Funds model={view} /></div>
+        <div><Accounts model={view} token={token} onCreated={onCreated} open={tab === 4 && addOpen} onClose={closeAdd} /></div>
+        <div><CategoryBudgets token={token} model={view} onCreated={onCreated} open={tab === 5 && addOpen} onClose={closeAdd} /><Budget model={view} /></div>
+        <div><PlannedPosts token={token} model={view} onCreated={onCreated} open={tab === 6 && addOpen} onClose={closeAdd} /><Marketing model={view} /></div>
       </SlideTabs>
       <PageFooter />
     </div>

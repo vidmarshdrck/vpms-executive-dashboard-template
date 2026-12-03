@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addBudget, addCustomer, addFamilyAccount, addFundTransaction, addPlannedPost, loadBudgets, signedPostMediaUrl } from './veOperations.js'
 
-function ActionForm({ title, onSave, children }) {
-  const [open, setOpen] = useState(false)
+function ActionForm({ title, open, onClose, onSave, children }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event) {
@@ -12,14 +11,15 @@ function ActionForm({ title, onSave, children }) {
     const file = values.media instanceof File && values.media.size ? values.media : null
     delete values.media
     setBusy(true); setError('')
-    try { await onSave(values, file); setOpen(false) } catch (cause) { setError(cause.message) } finally { setBusy(false) }
+    try { await onSave(values, file); onClose() } catch (cause) { setError(cause.message) } finally { setBusy(false) }
   }
-  return <section className="card ve-action-card"><div className="card-head"><h2>{title}</h2><button className="btn btn-primary" type="button" onClick={() => { setOpen((value) => !value); setError('') }}>{open ? 'Cancel' : `Add ${title.toLowerCase()}`}</button></div>{open && <div className="card-body"><form className="ve-action-form" onSubmit={submit}>{children}<div className="ve-action-submit"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div></form>{error && <p className="ve-form-error" role="alert">{error}</p>}</div>}</section>
+  if (!open) return null
+  return <section className="card ve-action-card"><div className="card-head"><h2>New {title.toLowerCase()}</h2><button className="btn btn-ghost" type="button" onClick={onClose}>Cancel</button></div><div className="card-body"><form className="ve-action-form" onSubmit={submit}>{children}<div className="ve-action-submit"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div></form>{error && <p className="ve-form-error" role="alert">{error}</p>}</div></section>
 }
 
-export function AddCustomer({ token, model, onCreated }) {
+export function AddCustomer({ token, model, onCreated, open, onClose }) {
   if (!token) return null
-  return <ActionForm title="Customer" onSave={async (values) => { await addCustomer(token, values); await onCreated() }}>
+  return <ActionForm title="Customer" open={open} onClose={onClose} onSave={async (values) => { await addCustomer(token, values); await onCreated() }}>
     <label>Name<input name="name" required /></label><label>Phone<input name="phone" type="tel" /></label>
     <label>Product<select name="product"><option value="">None yet</option>{model.products.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
     <label>Status<select name="status"><option>CONNECTED</option><option>DISCONNECTED</option></select></label>
@@ -27,9 +27,9 @@ export function AddCustomer({ token, model, onCreated }) {
   </ActionForm>
 }
 
-export function AddFamilyAccount({ token, model, onCreated }) {
+export function AddFamilyAccount({ token, model, onCreated, open, onClose }) {
   if (!token) return null
-  return <ActionForm title="Family account" onSave={async (values) => { await addFamilyAccount(token, values); await onCreated() }}>
+  return <ActionForm title="Family account" open={open} onClose={onClose} onSave={async (values) => { await addFamilyAccount(token, values); await onCreated() }}>
     <label>Account owner<select name="aaid" required><option value="">Choose owner</option>{(model.accountAgents || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label>Product<select name="product" required><option value="">Choose product</option>{model.products.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
     <label>Due date<input name="due_date" type="date" /></label>
@@ -37,7 +37,7 @@ export function AddFamilyAccount({ token, model, onCreated }) {
   </ActionForm>
 }
 
-export function AddFundTransaction({ token, model, onCreated }) {
+export function AddFundTransaction({ token, model, onCreated, open, onClose }) {
   const [direction, setDirection] = useState('income')
   const [fromId, setFromId] = useState('')
   const [toId, setToId] = useState('')
@@ -46,7 +46,7 @@ export function AddFundTransaction({ token, model, onCreated }) {
   const to = model.bankAccounts.find((account) => account.id === toId)
   const needsQuote = direction === 'transfer' && from?.currency === 'ZMW' && to?.currency === 'USD'
   const categories = [...new Set(['other', ...model.bankTransactions.map((row) => row.category), ...model.expenses.map((row) => row.category)].filter(Boolean))]
-  return <ActionForm title="Fund transaction" onSave={async (values) => { await addFundTransaction(token, values, model.bankAccounts); await onCreated() }}>
+  return <ActionForm title="Fund transaction" open={open} onClose={onClose} onSave={async (values) => { await addFundTransaction(token, values, model.bankAccounts); await onCreated() }}>
     <label>Flow<select name="direction" value={direction} onChange={(event) => setDirection(event.target.value)}><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></select></label>
     <label>Fund account<select name="account_id" value={fromId} onChange={(event) => setFromId(event.target.value)} required><option value="">Choose account</option>{model.bankAccounts.map((account) => <option key={account.id} value={account.id}>{account.label} · {account.currency}</option>)}</select></label>
     {direction === 'transfer' && <label>Transfer to<select name="to_account_id" value={toId} onChange={(event) => setToId(event.target.value)} required><option value="">Choose destination</option>{model.bankAccounts.map((account) => <option key={account.id} value={account.id}>{account.label} · {account.currency}</option>)}</select></label>}
@@ -61,7 +61,7 @@ export function AddFundTransaction({ token, model, onCreated }) {
   </ActionForm>
 }
 
-export function CategoryBudgets({ token, model, onCreated }) {
+export function CategoryBudgets({ token, model, onCreated, open, onClose }) {
   const [rows, setRows] = useState(model.budgets || [])
   const [error, setError] = useState('')
   const [category, setCategory] = useState('')
@@ -80,7 +80,12 @@ export function CategoryBudgets({ token, model, onCreated }) {
     setRows(await loadBudgets(token))
     await onCreated()
   }
-  return <section className="card ve-category-budgets"><div className="card-head"><h2>Monthly category budgets · {month}</h2></div><div className="card-body">
+  return <>{token && <ActionForm title="Monthly budget" open={open} onClose={onClose} onSave={save}>
+    <label>Month<input name="month" type="month" defaultValue={month} required /></label>
+    <label>Category<input name="category" list="ve-budget-categories" required placeholder="e.g. bank charges" /><datalist id="ve-budget-categories">{categories.map((item) => <option key={item} value={item} />)}</datalist></label>
+    <label>Spending source<select name="actual_source"><option value="expenses">Expenses</option><option value="bank">Bank ledger · ZMW</option></select></label>
+    <label>Budget amount · ZMW<input name="planned_zmw" type="number" min="0.01" step="0.01" required /></label>
+  </ActionForm>}<section className="card ve-category-budgets"><div className="card-head"><h2>Monthly category budgets · {month}</h2></div><div className="card-body">
     <label className="ve-filter">Category <select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>
     {error && <p className="ve-form-error" role="status">{error}</p>}
     {visible.length ? <div className="ve-budget-rows">{visible.map((row) => {
@@ -91,12 +96,7 @@ export function CategoryBudgets({ token, model, onCreated }) {
       const max = Math.max(planned, actual, 1)
       return <div key={row.id} className="ve-budget-row"><strong>{row.category}</strong><span className="stat-desc">Budget K {planned.toLocaleString()} · Spent K {actual.toLocaleString()} · {row.actual_source === 'bank' ? 'Bank ledger' : 'Expenses'}</span><div className="ve-budget-bars"><span style={{ width: `${planned / max * 100}%` }} aria-label="Budget" /><span style={{ width: `${actual / max * 100}%` }} aria-label="Spent" /></div></div>
     })}</div> : <p className="empty">No category budgets recorded for this month.</p>}
-  </div>{token && <ActionForm title="Monthly budget" onSave={save}>
-    <label>Month<input name="month" type="month" defaultValue={month} required /></label>
-    <label>Category<input name="category" list="ve-budget-categories" required placeholder="e.g. bank charges" /><datalist id="ve-budget-categories">{categories.map((item) => <option key={item} value={item} />)}</datalist></label>
-    <label>Spending source<select name="actual_source"><option value="expenses">Expenses</option><option value="bank">Bank ledger · ZMW</option></select></label>
-    <label>Budget amount · ZMW<input name="planned_zmw" type="number" min="0.01" step="0.01" required /></label>
-  </ActionForm>}</section>
+  </div></section></>
 }
 
 function MediaLink({ token, path }) {
@@ -105,10 +105,9 @@ function MediaLink({ token, path }) {
   return url ? <a href={url} target="_blank" rel="noreferrer">View photo or video</a> : null
 }
 
-export function PlannedPosts({ token, model, onCreated }) {
+export function PlannedPosts({ token, model, onCreated, open, onClose }) {
   const [format, setFormat] = useState('Story')
-  return <section className="card ve-planned-posts"><div className="card-head"><h2>Planned stories and reels</h2></div><div className="card-body">{model.posts.filter((post) => post.status === 'Scheduled').length ? <ul className="ve-entry-list">{model.posts.filter((post) => post.status === 'Scheduled').map((post) => <li key={post.id}><strong>{post.post}</strong><span>{post.format || 'Post'} · {post.channel} · {post.scheduledAt || post.date}</span>{token && post.mediaPath && <MediaLink token={token} path={post.mediaPath} />}</li>)}</ul> : <p className="empty">No planned posts recorded.</p>}</div>
-    {token && <ActionForm title="Planned post" onSave={async (values, file) => { await addPlannedPost(token, values, file); await onCreated() }}>
+  return <>{token && <ActionForm title="Planned post" open={open} onClose={onClose} onSave={async (values, file) => { await addPlannedPost(token, values, file); await onCreated() }}>
       <label>Channel<input name="channel" required placeholder="e.g. Instagram" /></label>
       <label>Campaign<input name="campaign" required /></label>
       <label>Format<select name="post_format" value={format} onChange={(event) => setFormat(event.target.value)}><option>Story</option><option>Reel</option><option>Post</option></select></label>
@@ -116,6 +115,5 @@ export function PlannedPosts({ token, model, onCreated }) {
       <label className="ve-action-wide">Caption<textarea name="caption" rows="3" /></label>
       <label className="ve-action-wide">Photo or video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" required={format !== 'Post'} /></label>
       <p className="ve-action-note">This schedules the item in VE. It does not publish to the social network.</p>
-    </ActionForm>}
-  </section>
+    </ActionForm>}<section className="card ve-planned-posts"><div className="card-head"><h2>Planned stories and reels</h2></div><div className="card-body">{model.posts.filter((post) => post.status === 'Scheduled').length ? <ul className="ve-entry-list">{model.posts.filter((post) => post.status === 'Scheduled').map((post) => <li key={post.id}><strong>{post.post}</strong><span>{post.format || 'Post'} · {post.channel} · {post.scheduledAt || post.date}</span>{token && post.mediaPath && <MediaLink token={token} path={post.mediaPath} />}</li>)}</ul> : <p className="empty">No planned posts recorded.</p>}</div></section></>
 }
