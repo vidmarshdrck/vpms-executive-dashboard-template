@@ -5,6 +5,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const base = process.env.VITE_BASE_PATH || '/vpms-executive-dashboard-template/'
+const revision = process.env.GITHUB_SHA || String(Date.now())
 const output = new URL('../dist/ve-preview/', import.meta.url)
 const assets = new URL('../dist/assets/', import.meta.url)
 const stylesheet = (await readdir(assets)).find((name) => /^index-.*\.css$/.test(name))
@@ -18,7 +19,7 @@ const bundle = await build({
   platform: 'browser',
   jsx: 'automatic',
   loader: { '.css': 'empty' },
-  define: { 'import.meta.env': '{}' },
+  define: { 'import.meta.env': JSON.stringify({ BASE_URL: base }) },
 })
 
 await mkdir(output, { recursive: true })
@@ -28,12 +29,13 @@ await writeFile(new URL('index.html', output), `<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>VE dashboard · GitHub preview</title>
-    <link rel="stylesheet" href="${join(base, 'assets', stylesheet)}" />
+    <link rel="stylesheet" href="${join(base, 'assets', stylesheet)}?v=${revision}" />
   </head>
   <body>
     <div id="root"></div>
-    <script defer src="./preview.js"></script>
+    <script defer src="./preview.js?v=${revision}"></script>
   </body>
 </html>
 `)

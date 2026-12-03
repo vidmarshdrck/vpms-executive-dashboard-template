@@ -17,7 +17,7 @@ const LOGIN_SLIDES = [
   ['classical.webp', 'The Colosseum, a ring of classical arches'],
 ]
 
-export function LoginScreen({ error, busy, onSubmit }) {
+export function LoginScreen({ error, busy, onSubmit, previewHint = '' }) {
   const [slide, setSlide] = useState(0)
   const [showPassword, setShowPassword] = useState(false)
   useEffect(() => {
@@ -44,6 +44,7 @@ export function LoginScreen({ error, busy, onSubmit }) {
             </div>
             <h1>Performance Management System</h1>
             <p className="sub">Sign in with your PMS account.</p>
+            {previewHint && <p className="sub">{previewHint}</p>}
             {error && <div className="form-msg error">{error}</div>}
             <form onSubmit={onSubmit} noValidate>
               <div className="field"><label htmlFor="username">Username</label><input id="username" name="username" type="text" autoComplete="username" required /></div>

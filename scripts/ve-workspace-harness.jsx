@@ -8,11 +8,12 @@ import { emptyBooks } from '../src/vhpms/books.js'
 import { emptyActivities } from '../src/vhpms/activities.js'
 import { findAccount } from '../src/vhpms/directory.js'
 import { buildWorkspace } from '../src/vhpms/veData.js'
+import { fundRows } from '../src/vhpms/veOperations.js'
 import BusinessWorkspace from '../src/vhpms/BusinessWorkspace.jsx'
 import { CORE_BUSINESS_IDS, buildAdapterModel } from '../src/vhpms/businessSources.js'
 
 const TODAY = '2026-11-08'
-const model = buildWorkspace({
+const demoSources = {
   familyAccounts: {
     access: 'ok',
     rows: [
@@ -108,9 +109,8 @@ const model = buildWorkspace({
       { id: 7, account_id: 'acct-usd', txn_date: '2026-11-06', description: 'Dollar transfer', reference: 'USD-1', amount: 12, balance: 72, category: 'transfer_in', orig_amount_usd: 12, fx_rate: 25 },
     ],
   },
-}, TODAY)
-model.preview = true
-model.budgets = [
+}
+const demoBudgets = [
   { id: 'sample-budget-1', month: '2026-11-01', category: 've_provider_subscription', actual_source: 'bank', planned_zmw: 1500 },
   { id: 'sample-budget-2', month: '2026-11-01', category: 'Airtime', actual_source: 'expenses', planned_zmw: 100 },
 ]
@@ -127,21 +127,43 @@ const vaiModel = buildAdapterModel('vai', {
 
 const books = emptyBooks()
 books.entries = [{ id: 'local-1', businessId: 'vai', kind: 'expense', title: 'Browser expense line', group: 'Local', amount: 15, date: '2026-11-02', status: 'Paid' }]
-const user = findAccount('shadrickvidmar')
+const user = { ...findAccount('shadrickvidmar'), username: 'demo', name: 'Preview user' }
 
 export function Harness() {
   const [view, setView] = useState(() => {
     const shot = new URLSearchParams(window.location.search).get('shot')
     if (window.location.hash === '#login' || shot === 'login') return 'login'
     if (shot === 'profile' || shot === 'activities') return shot
-    return 'business'
+    return shot === 'business' || sessionStorage.getItem('ve-preview-auth') === 'yes' ? 'business' : 'login'
   })
+  const [loginError, setLoginError] = useState('')
+  const [sources, setSources] = useState(demoSources)
+  const [budgets, setBudgets] = useState(demoBudgets)
   const [menu, setMenu] = useState(false)
   const [composing, setComposing] = useState(false)
   const [activities, setActivities] = useState(() => emptyActivities())
   const businessId = new URLSearchParams(window.location.search).get('business') === 'vai' ? 'vai' : 've'
   const business = books.businesses.find((item) => item.id === businessId)
-  if (view === 'login') return createElement(LoginScreen, { error: '', busy: false, onSubmit: (event) => event.preventDefault() })
+  const model = buildWorkspace(sources, TODAY)
+  model.preview = true
+  model.budgets = budgets
+  function changeTable(table, change) {
+    setSources((current) => ({ ...current, [table]: { ...current[table], rows: change(current[table].rows) } }))
+  }
+  const previewActions = {
+    customerStatus(id, status) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, status } : row)) },
+    customerProduct(id, product) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, products: [...(row.products || []), product] } : row)) },
+    familyPaid(id, paid_status) { changeTable('familyAccounts', (rows) => rows.map((row) => String(row.fid) === String(id) ? { ...row, paid_status } : row)) },
+    productActive(id, is_active) { changeTable('products', (rows) => rows.map((row) => String(row.id) === String(id) ? { ...row, is_active } : row)) },
+    fundDetails(id, values) { changeTable('bankTransactions', (rows) => rows.map((row) => String(row.id) === String(id) ? { ...row, description: values.description, category: values.category, reference: values.reference, family_account_id: values.family_account_id || null, slot_no: values.slot_no || null } : row)) },
+    customer(values) { changeTable('customers', (rows) => [...rows, { cid: `demo-${crypto.randomUUID()}`, name: values.name, phone: values.phone, products: values.product ? [values.product] : [], status: values.status, due_date: values.due_date, total_spent: 0 }]) },
+    family(values) { changeTable('familyAccounts', (rows) => [...rows, { fid: Math.max(0, ...rows.map((row) => Number(row.fid) || 0)) + 1, aaid: values.aaid, product: values.product, due_date: values.due_date, paid_status: 'Unpaid', slots_total: Number(values.slots_total), slots_taken: 0 }]) },
+    fund(values, accounts) { const entries = fundRows(values, accounts); changeTable('bankTransactions', (rows) => { const nextId = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1; return [...rows, ...entries.map((entry, index) => ({ ...entry, id: nextId + index, balance: null }))] }) },
+    account(values) { const id = `demo-${crypto.randomUUID()}`; changeTable('bankAccounts', (rows) => [...rows, { id, label: values.label, bank: values.bank, currency: values.currency, account_last4: values.account_last4, opening_balance: values.opening_balance === '' ? null : Number(values.opening_balance) }]); return { data: { id } } },
+    budget(values) { setBudgets((rows) => [...rows, { id: crypto.randomUUID(), month: `${values.month}-01`, category: values.category, actual_source: values.actual_source, planned_zmw: Number(values.planned_zmw) }]) },
+    post(values, file) { if (['Story', 'Reel'].includes(values.post_format) && !file) throw new Error('Attach a photo or video.'); changeTable('marketing', (rows) => [...rows, { id: crypto.randomUUID(), date: values.scheduled_at.slice(0, 10), scheduled_at: values.scheduled_at, channel: values.channel, campaign: values.campaign, hook_used: values.caption, post_format: values.post_format, publication_status: 'planned', media_path: file ? URL.createObjectURL(file) : null }]) },
+  }
+  if (view === 'login') return createElement(LoginScreen, { error: loginError, busy: false, previewHint: 'Preview access: username demo · password demo. Changes stay in this browser session.', onSubmit: (event) => { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget)); if (values.username === 'demo' && values.password === 'demo') { sessionStorage.setItem('ve-preview-auth', 'yes'); setLoginError(''); setView('business') } else setLoginError('Use the preview username and password shown above.') } })
   return createElement(Shell, {
     user,
     view,
@@ -160,10 +182,10 @@ export function Harness() {
   }, businessId === 'vai'
     ? createElement(BusinessWorkspace, { business, model: vaiModel, today: TODAY })
     : view === 'profile'
-    ? createElement(ProfilePage, { user, onLogout: () => {} })
+    ? createElement(ProfilePage, { user, onLogout: () => { sessionStorage.removeItem('ve-preview-auth'); setView('login') } })
     : view === 'activities'
     ? createElement(ActivitiesBoard, { state: activities, composing, onChange: setActivities })
-    : createElement(VeWorkspace, { business, model, today: TODAY, token: 'preview' }))
+    : createElement(VeWorkspace, { business, model, today: TODAY, token: 'preview', previewActions }))
 }
 
 createRoot(document.getElementById('root')).render(createElement(Harness))

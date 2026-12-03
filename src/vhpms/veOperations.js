@@ -144,3 +144,49 @@ export async function signedPostMediaUrl(token, path, env) {
   const result = await clientFor(token, env).storage.from(MEDIA_BUCKET).createSignedUrl(path, 3600)
   return result.error ? '' : result.data?.signedUrl || ''
 }
+
+async function updateOne(token, table, key, id, changes, env, schema = 'public') {
+  const client = clientFor(token, env)
+  const source = schema === 'public' ? client.from(table) : client.schema(schema).from(table)
+  const result = await source.update(changes).eq(key, id).select().single()
+  if (result.error) throw new Error(`Could not update ${table}: ${result.error.message}`)
+  return result.data
+}
+
+export function updateCustomerStatus(token, id, status, env) {
+  if (!['CONNECTED', 'DISCONNECTED'].includes(status)) throw new Error('Choose Connected or Disconnected.')
+  return updateOne(token, 'customers', 'cid', id, { status }, env)
+}
+
+export async function addCustomerProduct(token, id, product, env) {
+  const client = clientFor(token, env)
+  const name = required(product, 'Product')
+  const current = await client.from('customers').select('products').eq('cid', id).single()
+  if (current.error) throw new Error(`Could not load customer products: ${current.error.message}`)
+  const products = Array.isArray(current.data?.products) ? current.data.products : String(current.data?.products || '').split(',').map((item) => item.trim()).filter(Boolean)
+  if (products.some((item) => item.toLowerCase() === name.toLowerCase())) throw new Error('This product is already listed for the customer.')
+  return updateOne(token, 'customers', 'cid', id, { products: [...products, name] }, env)
+}
+
+export function updateFamilyPaid(token, id, paid, env) {
+  if (!['Paid', 'Unpaid'].includes(paid)) throw new Error('Choose Paid or Unpaid.')
+  return updateOne(token, 'family_accounts', 'fid', id, { paid_status: paid }, env)
+}
+
+export function updateProductActive(token, id, active, env) {
+  if (typeof active !== 'boolean') throw new Error('Choose Active or Inactive.')
+  return updateOne(token, 'products', 'id', id, { is_active: active }, env, 've')
+}
+
+export function updateFundDetails(token, id, input, env) {
+  const slot = input.slot_no ? Number(input.slot_no) : null
+  const family = String(input.family_account_id || '').trim() || null
+  if (slot != null && (!family || !Number.isInteger(slot) || slot < 1 || slot > 5)) throw new Error('Choose a family account and a slot from 1 to 5.')
+  return updateOne(token, 've_bank_transactions', 'id', id, {
+    description: required(input.description, 'Description'),
+    category: required(input.category, 'Category'),
+    reference: String(input.reference || '').trim() || null,
+    family_account_id: family,
+    slot_no: slot,
+  }, env)
+}

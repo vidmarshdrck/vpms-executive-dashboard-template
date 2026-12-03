@@ -63,7 +63,7 @@ function SectionHeading({ icon, children }) {
 }
 
 function Stat({ label, value, quiet = false, negative = false }) {
-  return <section className="card"><div className="card-body"><div className={`stat-num kpi-figure${negative ? ' money-neg' : ''}${quiet ? ' is-quiet' : ''}`}>{value}</div><div className="stat-desc">{label}</div></div></section>
+  return <section className={`card${label === 'Income' ? ' stat-income' : label === 'Expenses' ? ' stat-expenses' : ''}`}><div className="card-body"><div className={`stat-num kpi-figure${negative ? ' money-neg' : ''}${quiet ? ' is-quiet' : ''}`}>{value}</div><div className="stat-desc">{label}</div></div></section>
 }
 
 function moneyTile(value) {
@@ -385,7 +385,7 @@ export function StandardOverview({ model }) {
       <section aria-label="Finances">
         <SectionHeading icon="wallet">Finances</SectionHeading>
         <div className={ve ? 'kpi-grid ve-finance' : 'kpi-grid'}>
-          <Stat label="Total spent" value={tile(finance.expenses)} />
+          <Stat label={ve ? 'Expenses' : 'Total spent'} value={ve && finance.expenses != null ? tile(-Math.abs(finance.expenses)) : tile(finance.expenses)} negative={ve} />
           <Stat label="Income" value={tile(finance.income)} />
           {ve ? null : <Stat label="Balance on hand" value={balanceText} quiet={!bankBlocked && !balances.length} />}
           <Stat label="Profit generated" value={tile(finance.profit)} negative={Number(finance.profit) < 0} />
