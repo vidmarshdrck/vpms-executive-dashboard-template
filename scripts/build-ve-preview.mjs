@@ -6,6 +6,18 @@ import { join } from 'node:path'
 
 const base = process.env.VITE_BASE_PATH || '/vpms-executive-dashboard-template/'
 const revision = process.env.GITHUB_SHA || String(Date.now())
+const authEnv = {
+  BASE_URL: base,
+  VITE_VHPMS_AUTH_URL: process.env.VITE_VHPMS_AUTH_URL || '',
+  VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || '',
+  VITE_SUPABASE_PUBLISHABLE_KEY: process.env.VITE_SUPABASE_PUBLISHABLE_KEY || '',
+  VITE_VHPMS_ADMIN_EMAIL: process.env.VITE_VHPMS_ADMIN_EMAIL || '',
+  VITE_VHPMS_USER_EMAILS: process.env.VITE_VHPMS_USER_EMAILS || '',
+}
+if (process.env.REQUIRE_PREVIEW_AUTH === '1' && !(
+  authEnv.VITE_VHPMS_AUTH_URL ||
+  (authEnv.VITE_SUPABASE_URL && authEnv.VITE_SUPABASE_PUBLISHABLE_KEY && authEnv.VITE_VHPMS_ADMIN_EMAIL)
+)) throw new Error('Preview sign-in settings are missing from GitHub Actions variables.')
 const output = new URL('../dist/ve-preview/', import.meta.url)
 const assets = new URL('../dist/assets/', import.meta.url)
 const stylesheet = (await readdir(assets)).find((name) => /^index-.*\.css$/.test(name))
@@ -19,7 +31,7 @@ const bundle = await build({
   platform: 'browser',
   jsx: 'automatic',
   loader: { '.css': 'empty' },
-  define: { 'import.meta.env': JSON.stringify({ BASE_URL: base }) },
+  define: { 'import.meta.env': JSON.stringify(authEnv) },
 })
 
 await mkdir(output, { recursive: true })
