@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { glanceFromVe } from './businessSources.js'
 import {
   AGENT_COLUMNS, BANK_ACCOUNT_COLUMNS, BANK_TXN_COLUMNS, CUSTOMER_COLUMNS, EXPENSE_COLUMNS, FAMILY_COLUMNS, MARKETING_COLUMNS, ORDER_COLUMNS, PRODUCT_COLUMNS, SPEND_COLUMNS,
   COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber,
@@ -111,6 +112,28 @@ test('customers, orders, and expenses keep the fields the pages show', () => {
   assert.equal(packed.includes('REF-SECRET'), false)
   assert.equal(packed.includes('secret.example'), false)
   assert.equal(packed.includes('cash'), false)
+})
+
+test('overview follows edited fund amounts and counts linked source records once', () => {
+  const base = sources({
+    orders: { access: 'ok', rows: [
+      { oid: 'o1', date: '2026-11-08', amount: 120, product: 'Netflix', transaction_id: 'PAY-1' },
+      { oid: 'o2', date: '2026-11-08', amount: 25, product: 'Spotify', transaction_id: 'PAY-2' },
+    ] },
+    expenses: { access: 'ok', rows: [{ id: 1, date: '2026-11-07', amount: 30, category: 'Netflix', transaction_id: 'COST-1' }] },
+    bankAccounts: { access: 'ok', rows: [{ id: 'fnb', label: 'FNB', currency: 'ZMW' }] },
+    bankTransactions: { access: 'ok', rows: [
+      { id: 1, account_id: 'fnb', txn_date: '2026-11-08', amount: 160, reference: 'PAY-1', category: 'Netflix' },
+      { id: 2, account_id: 'fnb', txn_date: '2026-11-09', amount: -45, reference: 'COST-1', category: 'Netflix' },
+      { id: 3, account_id: 'fnb', txn_date: '2026-11-08', amount: 1000, reference: 'MOVE-1', category: 'transfer_in' },
+    ] },
+  })
+  const before = buildWorkspace(base, TODAY)
+  assert.deepEqual(before.overview.finance, { income: 185, expenses: 45, balance: 140, profit: 140 })
+  assert.equal(glanceFromVe(before).incomeRows.reduce((sum, row) => sum + row.amount, 0), 185)
+  const after = buildWorkspace({ ...base, bankTransactions: { access: 'ok', rows: base.bankTransactions.rows.map((row) => row.id === 1 ? { ...row, amount: 200 } : row) } }, TODAY)
+  assert.deepEqual(after.overview.finance, { income: 225, expenses: 45, balance: 180, profit: 180 })
+  assert.equal(glanceFromVe(after).incomeRows.reduce((sum, row) => sum + row.amount, 0), 225)
 })
 
 test('funds filter, month graph, posts, and CAC use only returned rows', () => {

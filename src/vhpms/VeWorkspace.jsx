@@ -292,7 +292,7 @@ function Overview({ model }) {
   const cash = (currency) => !canReadCash ? '—' : balances.some((line) => line.currency === currency) ? currency === 'USD' ? formatMoney(balances.find((line) => line.currency === currency).amount, 'USD') : formatK(balances.find((line) => line.currency === currency).amount) : '—'
   const bounds = periodBounds(period)
   const current = (rows) => rows.filter((row) => row.date >= bounds.start && row.date <= bounds.end).reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
-  const profit = ['ok', 'empty'].includes(model.access.orders) && ['ok', 'empty'].includes(model.access.expenses) ? formatK(current(model.income) - current(model.expenses)) : '—'
+  const profit = model.overview.finance.profit != null ? formatK(current(model.financeRows?.incomeRows || model.income) - current(model.financeRows?.expenseRows || model.expenses)) : '—'
   return (
     <>
       <section className="ve-summary" aria-label="Summary">

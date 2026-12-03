@@ -218,7 +218,7 @@ test('the VE pages render mapped records', () => {
   assert.match(html, /aria-label="Clients"/)
   assert.match(html, /LTV/)
   assert.doesNotMatch(html, /Balance on hand/)
-  assert.match(html, /K 90\.00<\/div><div class="stat-desc">Profit generated/)
+  assert.match(html, /−K 309\.75<\/div><div class="stat-desc">Profit generated/)
   assert.match(html, /Profit generated/)
   assert.match(html, /K 120\.00/)
   assert.match(html, /K 30\.00/)

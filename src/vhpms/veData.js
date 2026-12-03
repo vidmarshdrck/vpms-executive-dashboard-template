@@ -196,6 +196,36 @@ export function financeSummary(income, expenses, access = {}) {
   return { expenses: expenseTotal, income: incomeTotal, balance: surplus, profit: surplus }
 }
 
+function financeReference(row) {
+  const reference = String(row.reference || '').trim().toLowerCase()
+  if (!reference) return ''
+  return reference === 'cash' ? `${reference}:${row.date}` : reference
+}
+
+export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, access = {}) {
+  const bankReadable = readable(access.bankTransactions) && readable(access.bankAccounts)
+  const currencies = new Map((bankAccounts || []).map((row) => [row.id, row.currency]))
+  const ledger = bankReadable ? (bankTransactions || []).filter((row) =>
+    !row.transferGroup && !/^(transfer|transfer_in|internal_transfer_out|transferring)$/i.test(row.category)
+    && row.amount !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(row.date)
+    && (currencies.get(row.accountId) === 'ZMW' || (currencies.get(row.accountId) === 'USD' && row.fxRate > 0))) : []
+  const incomeReferences = new Set(ledger.filter((row) => row.amount > 0).map(financeReference).filter(Boolean))
+  const expenseReferences = new Set(ledger.filter((row) => row.amount < 0).map(financeReference).filter(Boolean))
+  const incomeRows = readable(access.orders) ? (income || []).filter((row) => !incomeReferences.has(financeReference(row))) : []
+  const expenseRows = readable(access.expenses) ? (expenses || []).filter((row) => !expenseReferences.has(financeReference(row))) : []
+  for (const row of ledger) {
+    const amount = Math.abs(row.amount) * (currencies.get(row.accountId) === 'USD' ? row.fxRate : 1)
+    const movement = { id: `bank-${row.id}`, date: row.date, kind: row.amount > 0 ? 'income' : 'expense', title: row.description || row.category, category: row.category, amount, reference: row.reference }
+    if (row.amount > 0) incomeRows.push(movement)
+    else expenseRows.push(movement)
+  }
+  return {
+    incomeRows, expenseRows,
+    incomeReadable: readable(access.orders) || bankReadable,
+    expenseReadable: readable(access.expenses) || bankReadable,
+  }
+}
+
 export function latestPayments(orders) {
   const byCustomer = new Map()
   for (const order of orders || []) {
@@ -640,6 +670,10 @@ export function buildWorkspace(sources, today = todayIso()) {
   const bankTxnSource = sources.bankTransactions || { access: 'empty', rows: [] }
   const bankAccounts = bankSource.access === 'ok' ? bankSource.rows.map(mapBankAccount).sort((a, b) => a.currency.localeCompare(b.currency) || a.label.localeCompare(b.label)) : []
   const bankTransactions = bankTxnSource.access === 'ok' ? bankTxnSource.rows.map(mapBankTransaction) : []
+  const financeRows = veFinanceRows(income, expenses, bankTransactions, bankAccounts, {
+    orders: sources.orders.access, expenses: sources.expenses.access,
+    bankTransactions: bankTxnSource.access, bankAccounts: bankSource.access,
+  })
   const bankById = new Map(bankTransactions.map((row) => [row.id, row]))
   for (const customer of customers) {
     const payment = bankById.get(customer.paymentBankTransactionId)
@@ -676,6 +710,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     products,
     bankAccounts,
     bankTransactions,
+    financeRows,
     // Display activity must not silently rewrite the existing finance projection.
     budget: projectBudget({ activeAccounts: sourceAccounts.filter(account => account.activity === 'Active'), transactions: bankTransactions }),
     weeks: weeklyBudget(expenses),
@@ -688,7 +723,7 @@ export function buildWorkspace(sources, today = todayIso()) {
       inactive: inactiveAccounts.length,
       connected: connected.size,
       openSlots: accounts.reduce((sum, account) => sum + Math.max(account.slotsTotal - account.members.length, 0), 0),
-      finance: financeSummary(income, expenses, { orders: sources.orders.access, expenses: sources.expenses.access }),
+      finance: financeSummary(financeRows.incomeRows, financeRows.expenseRows, { orders: financeRows.incomeReadable ? 'ok' : 'blocked', expenses: financeRows.expenseReadable ? 'ok' : 'blocked' }),
     },
     slices: {
       income: slicesBy(income.map((row) => ({ group: row.category, amount: row.amount })), 'group'),
