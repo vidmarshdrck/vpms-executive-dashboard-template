@@ -36,9 +36,9 @@ jobs:
           VITE_BASE_PATH: /vpms-executive-dashboard-template/
           REQUIRE_PREVIEW_AUTH: '1'
           VITE_VHPMS_AUTH_URL: ${{ vars.VITE_VHPMS_AUTH_URL }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_VHPMS_ADMIN_EMAIL: ${{ vars.VITE_VHPMS_ADMIN_EMAIL }}
+          VITE_SUPABASE_URL: 'https://bbpfkjucsabdfcmusqzu.supabase.co'
+          VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable__ZmWg6d1_m5xyTsFzqChGw_iMstPkSn'
+          VITE_VHPMS_ADMIN_EMAIL: 'vidmarsb18@gmail.com'
           VITE_VHPMS_USER_EMAILS: ${{ vars.VITE_VHPMS_USER_EMAILS }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
