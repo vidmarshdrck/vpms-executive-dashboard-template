@@ -112,6 +112,17 @@ test('family popup marks the selected customer and plan table shows monthly pric
   assert.match(page, /Price \/ 3 months/)
 })
 
+test('family slot editor offers only same-product transfers and a remove action', () => {
+  const model = workspaceModel()
+  const account = model.accounts.find((row) => row.plan === 'Netflix')
+  const otherNetflix = { ...account, id: '9', ownerCode: 'FV9', owner: 'Other owner', members: [], slotsTaken: 0 }
+  const html = renderToStaticMarkup(createElement(FamilyModal, { account, accounts: [...model.accounts, otherNetflix], onMove: () => {}, onClose: () => {} }))
+  assert.match(html, /Transfer Amara Banda to another Netflix account/)
+  assert.match(html, /Family FV9 · Other owner · Netflix/)
+  assert.doesNotMatch(html, /<option[^>]*>[^<]*Spotify/)
+  assert.match(html, /title="Remove from all family accounts and mark Disconnected"/)
+})
+
 test('customer names open profiles and VE tabs expose a moving underline', () => {
   const page = renderWorkspace(workspaceModel())
   assert.match(page, /class="ve-cell-edit ve-customer-name" aria-haspopup="dialog"[^>]*>Amara Banda/)

@@ -153,6 +153,10 @@
 .vh-app .ve-pages .ve-family-links { display: grid; justify-items: start; gap: 3px; }
 .vh-app .ve-pages .ve-highlight-member { background: #fff0bf; outline: 2px solid #d39400; outline-offset: -2px; }
 .vh-app .ve-pages .ve-family-discount-note { margin: 0 0 14px; }
+.vh-app .ve-pages .ve-member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 220px; }
+.vh-app .ve-pages .ve-member-actions select { max-width: 180px; min-height: 32px; border: 1px solid #cbd9ea; border-radius: 7px; background: #fff; color: var(--text-primary); font: inherit; font-size: 12px; }
+.vh-app .ve-pages .ve-member-actions .ve-remove-member { color: #a4363c; }
+.vh-app .ve-pages .ve-member-actions .ve-inline-error { max-width: 100%; flex-basis: 100%; }
 .vh-app .ve-pages .ve-nickname { display: block; color: var(--text-secondary); font-size: 11px; }
 .vh-app .ve-pages .ve-customer-name { font-weight: 650; }
 .vh-app .ve-pages .ve-customer-profile { display: grid; gap: 18px; }

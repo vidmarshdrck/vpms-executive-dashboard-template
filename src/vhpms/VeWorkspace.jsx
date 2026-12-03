@@ -12,11 +12,12 @@ import { useReportingPeriod } from './TimeframePopover.jsx'
 import { monthsInPeriod, periodBounds } from './reportingPeriod.js'
 import { monthLabel } from './fundsMonth.js'
 import { monthlyPaymentAllocations } from './veCalendarAllocations.js'
+import { sameProductDestinations } from './veFamilyMembership.js'
 import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssociation } from './veDashboardMetrics.js'
 import { AddCustomer, AddFamilyAccount, AddFundTransaction, CategoryBudgets, FundTransactionFields, PlannedPosts } from './VeActionForms.jsx'
 import { toLocalInput } from './veLocalTime.js'
 import VeDialog from './VeDialog.jsx'
-import { saveProduct, updateCustomerDueDate, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
+import { moveFamilyMember, saveProduct, updateCustomerDueDate, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
 import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, paymentAccounts, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
@@ -129,7 +130,24 @@ function accessMessage(access, empty, blocked) {
   return ''
 }
 
-export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
+function MemberActions({ account, member, accounts, onMove }) {
+  const [target, setTarget] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const destinations = sameProductDestinations(accounts, account, member.cid)
+  const run = async (targetId) => {
+    setBusy(true); setError('')
+    try { await onMove(account, member, targetId) } catch (cause) { setError(cause.message) } finally { setBusy(false) }
+  }
+  return <div className="ve-member-actions">
+    <select value={target} onChange={(event) => setTarget(event.target.value)} disabled={busy || !destinations.length} aria-label={`Transfer ${member.name} to another ${account.plan} account`}><option value="">{destinations.length ? 'Choose account' : 'No available account'}</option>{destinations.map((item) => <option key={item.id} value={item.id}>Family {item.ownerCode || item.id} · {item.owner} · {item.plan}</option>)}</select>
+    <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !target} onClick={() => run(target)}>Transfer</button>
+    <button type="button" className="btn btn-ghost btn-sm ve-remove-member" disabled={busy} title="Remove from all family accounts and mark Disconnected" onClick={() => run('')}>Remove</button>
+    {error && <span className="ve-inline-error" role="alert">{error}</span>}
+  </div>
+}
+
+export function FamilyModal({ account, onClose, highlightCustomerId = '', accounts = [], onMove }) {
   const panelRef = useRef(null)
   useEffect(() => {
     if (!account) return undefined
@@ -181,9 +199,10 @@ export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
           {account.members.length ? (
             <>
               <p className="stat-desc ve-family-discount-note">A combo of two products paid together for at least two months gets one K 20.00 discount, regardless of the number of months.</p>
+              {onMove && <p className="stat-desc ve-family-discount-note">Transfers use the first free slot in another {account.plan} account. Remove frees every family slot held by the customer and marks them Disconnected.</p>}
               <div className="member-table tbl-scroll">
                 <table className="data">
-                  <thead><tr><th>Name</th><th>Slot</th><th>Due date</th><th>Product paid</th><th>Months paid</th><th className="num">Discount</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Slot</th><th>Due date</th><th>Product paid</th><th>Months paid</th><th className="num">Discount</th>{onMove && <th>Manage slot</th>}</tr></thead>
                   <tbody>
                     {account.members.map((member) => (
                       <tr key={`${member.cid}-${member.slot}`} className={member.cid === highlightCustomerId ? 've-highlight-member' : ''}>
@@ -193,6 +212,7 @@ export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
                         <td>{member.paidProducts?.length ? member.paidProducts.join(' + ') : 'No payment recorded'}</td>
                         <td>{member.monthsPaid ? `${member.monthsPaid} ${member.monthsPaid === 1 ? 'month' : 'months'}` : '—'}</td>
                         <td className="num">{member.comboDiscount ? formatK(member.comboDiscount) : '—'}</td>
+                        {onMove && <td><MemberActions account={account} member={member} accounts={accounts} onMove={onMove} /></td>}
                       </tr>
                     ))}
                   </tbody>
@@ -207,6 +227,7 @@ export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
                     </div>
                     <p className="record-meta">Due {displayDate(member.dueDate || 'Not dated')} · {member.paidProducts?.length ? member.paidProducts.join(' + ') : 'No payment recorded'}</p>
                     <p className="record-meta">{member.monthsPaid ? `${member.monthsPaid} ${member.monthsPaid === 1 ? 'month' : 'months'} paid` : 'Months not recorded'} · {member.comboDiscount ? `Combo discount ${formatK(member.comboDiscount)}` : 'No discount'}</p>
+                    {onMove && <MemberActions account={account} member={member} accounts={accounts} onMove={onMove} />}
                   </li>
                 ))}
               </ul>
@@ -383,7 +404,7 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
   return (
     <div className="family-accounts">
       <h2 className="sr-only">Family accounts</h2>
-      <FamilyModal account={account} onClose={closeAccount} />
+      <FamilyModal account={account} accounts={model.accounts} onClose={closeAccount} onMove={token ? async (source, member, targetId) => { if (previewActions) await previewActions.familyMember(source.id, member.slot, member.cid, targetId); else await moveFamilyMember(token, source.id, member.slot, member.cid, targetId); await onCreated(); closeAccount() } : undefined} />
       <VeDialog title={`Edit family account · ${editing?.ownerCode || ''}`} description="Update the owner, plan, due date, and slot capacity. The owner ID stays the same across products." open={Boolean(editing)} onClose={() => setEditing(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setFormError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.familyDetails(editing.id, values); else await updateFamilyAccount(token, editing.id, values); await onCreated(); setEditing(null) } catch (cause) { setFormError(cause.message) } }}><input name="aaid" type="hidden" value={editing?.agentId || ''} readOnly /><label>Account owner<input name="owner_name" defaultValue={editing?.owner || ''} required /></label><label>Email<input name="email" type="email" defaultValue={editing?.email || ''} /></label><label>Phone<input name="owner_phone" type="tel" defaultValue={editing?.phone || ''} /></label><label>Product<select name="product" defaultValue={editing?.plan || ''}>{model.products.map((item) => <option key={item.id}>{item.name}</option>)}</select></label><label>Due date<input name="due_date" type="date" defaultValue={editing?.dueDate === 'Not dated' ? '' : editing?.dueDate || ''} /></label><label>Slots<input name="slots_total" type="number" min="1" max="5" defaultValue={editing?.slotsTotal || 5} /></label><div className="ve-action-submit"><button className="btn btn-ghost" type="button" onClick={() => setEditing(null)}>Cancel</button><button className="btn btn-primary" type="submit">Save changes</button></div></form>{formError && <p className="ve-form-error" role="alert">{formError}</p>}</VeDialog>
       <WhatsAppDialog row={contact} kind="family" onClose={() => setContact(null)} onSave={async (link, phone) => { if (previewActions) await previewActions.familyWhatsApp(contact.id, link, phone); else await updateFamilyWhatsApp(token, contact.id, link, phone); await onCreated() }} />
       <VeDialog title={editingPlan?.id ? `Edit plan · ${editingPlan.name}` : 'Add plan'} description="Set the monthly price and minimum months. An expense transaction ID from Funds activates a new plan; otherwise it starts disabled." open={Boolean(editingPlan)} onClose={() => setEditingPlan(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setPlanError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.productSave(values, editingPlan.id); else await saveProduct(token, values, editingPlan.id); await onCreated(); setEditingPlan(null) } catch (cause) { setPlanError(cause.message) } }}><label>Plan name<input name="name" defaultValue={editingPlan?.name || ''} required placeholder="e.g. Prime Video" /></label><label>Category<select name="category" defaultValue={editingPlan?.category || 'Streaming'} required>{[...new Set(['Streaming', 'Music', 'Education', 'APIs', 'Software', 'Gaming', 'Other', ...model.products.map((item) => item.category)].filter(Boolean))].map((category) => <option key={category} value={category}>{category}</option>)}</select></label><label>Price per month · ZMW<input name="price_zmw" type="number" min="0.01" step="0.01" defaultValue={editingPlan?.price ?? ''} required /></label><label>Minimum months<input name="default_months" type="number" min="2" max="36" step="1" defaultValue={editingPlan?.months || 2} required /></label><label>Slots per account<input name="slots_per_account" type="number" min="1" max="5" defaultValue={editingPlan?.slots || 5} required /></label><label className="ve-action-wide">Expense transaction ID from Funds<input name="activation_transaction_id" list="ve-plan-expense-ids" defaultValue={editingPlan?.activationTransactionId || ''} placeholder="Optional · leave blank to start disabled" /><datalist id="ve-plan-expense-ids">{model.bankTransactions.filter((row) => Number(row.amount) < 0 && row.reference).map((row) => <option key={row.id} value={row.reference}>{row.reference} · {row.category}</option>)}</datalist></label><div className="ve-action-submit"><button className="btn btn-ghost" type="button" onClick={() => setEditingPlan(null)}>Cancel</button><button className="btn btn-primary" type="submit">Save plan</button></div></form>{planError && <p className="ve-form-error" role="alert">{planError}</p>}</VeDialog>
@@ -484,7 +505,7 @@ function Customers({ model, token, onCreated, previewActions }) {
   return (
     <>
       <h2 className="sr-only">Customers</h2>
-      <FamilyModal account={familyFocus?.account} highlightCustomerId={familyFocus?.customerId} onClose={() => setFamilyFocus(null)} />
+      <FamilyModal account={familyFocus?.account} accounts={model.accounts} highlightCustomerId={familyFocus?.customerId} onClose={() => setFamilyFocus(null)} onMove={token ? async (source, member, targetId) => { if (previewActions) await previewActions.familyMember(source.id, member.slot, member.cid, targetId); else await moveFamilyMember(token, source.id, member.slot, member.cid, targetId); await onCreated(); setFamilyFocus(null) } : undefined} />
       <VeDialog title={profile?.name || 'Customer profile'} description={profile?.nickname ? `Also known as ${profile.nickname}` : 'Customer details and activity'} open={Boolean(profile)} onClose={() => setProfileId('')}>
         {profile && <div className="ve-customer-profile">
           <dl className="ve-profile-details">

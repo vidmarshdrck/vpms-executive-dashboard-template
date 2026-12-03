@@ -230,7 +230,15 @@ async function updateOne(token, table, key, id, changes, env, schema = 'public')
 
 export function updateCustomerStatus(token, id, status, env) {
   if (!['LEAD', 'PAID', 'CONNECTED', 'DISCONNECTED'].includes(status)) throw new Error('Choose a customer status.')
+  if (status === 'DISCONNECTED') return disconnectCustomer(token, id, env)
   return updateOne(token, 'customers', 'cid', id, { status }, env)
+}
+
+export async function disconnectCustomer(token, cid, env) {
+  if (!String(cid || '').trim()) throw new Error('Choose a customer to disconnect.')
+  const result = await clientFor(token, env).rpc('ve_disconnect_customer', { p_cid: String(cid) })
+  if (result.error) throw new Error(`Could not disconnect customer: ${result.error.message}`)
+  return result.data
 }
 
 export function updateCustomerDueDate(token, id, dueDate, env) {
@@ -269,6 +277,17 @@ export function updateFamilyWhatsApp(token, id, link, phone, env) {
 export function updateFamilyPaid(token, id, paid, env) {
   if (!['Paid', 'Unpaid'].includes(paid)) throw new Error('Choose Paid or Unpaid.')
   return updateOne(token, 'family_accounts', 'fid', id, { paid_status: paid }, env)
+}
+
+export async function moveFamilyMember(token, sourceId, slot, cid, targetId = '', env) {
+  if (!Number.isSafeInteger(Number(sourceId)) || !Number.isInteger(Number(slot)) || Number(slot) < 1 || Number(slot) > 5 || !String(cid || '').trim()) throw new Error('Choose a current family member to move.')
+  if (!targetId) return disconnectCustomer(token, cid, env)
+  if (targetId && (!Number.isSafeInteger(Number(targetId)) || String(targetId) === String(sourceId))) throw new Error('Choose a different family account.')
+  const result = await clientFor(token, env).rpc('ve_move_family_member', {
+    p_source_fid: Number(sourceId), p_source_slot: Number(slot), p_cid: String(cid), p_target_fid: targetId ? Number(targetId) : null,
+  })
+  if (result.error) throw new Error(`Could not update family membership: ${result.error.message}`)
+  return result.data
 }
 
 export function updateFamilyActivity(token, id, activity, env) {

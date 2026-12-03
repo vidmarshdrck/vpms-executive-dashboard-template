@@ -21,14 +21,16 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
       GRANT SELECT, INSERT, DELETE ON storage.objects TO authenticated;
       CREATE TABLE public.ve_bank_transactions (id bigserial PRIMARY KEY, account_id text, txn_date date, amount numeric, description text, reference text, category text, balance numeric, orig_amount_usd numeric, fx_rate numeric);
       CREATE TABLE public.ve_bank_accounts (id text PRIMARY KEY);
-      CREATE TABLE public.customers (cid text PRIMARY KEY);
+      CREATE TABLE public.customers (cid text PRIMARY KEY, status text);
       CREATE SCHEMA ve; CREATE TABLE ve.products (id text PRIMARY KEY, name text, price_zmw numeric, default_months integer);
       INSERT INTO ve.products (id, name) VALUES ('p1', 'Netflix'), ('p2', 'Super Duolingo');
       CREATE TABLE public.orders (oid text PRIMARY KEY);
       CREATE TABLE public.expenses (id serial PRIMARY KEY, family_account_id text);
-      CREATE TABLE public.family_accounts (fid serial PRIMARY KEY);
+      CREATE TABLE public.family_accounts (fid serial PRIMARY KEY, product text, slots_total integer, slots_taken integer, slot_1 text, slot_2 text, slot_3 text, slot_4 text, slot_5 text);
       CREATE TABLE public.marketing (id serial PRIMARY KEY, date date);
       GRANT SELECT, INSERT, UPDATE, DELETE ON public.ve_bank_transactions TO authenticated;
+      GRANT SELECT, INSERT, UPDATE ON public.family_accounts, public.customers TO authenticated;
+      GRANT USAGE ON SEQUENCE public.family_accounts_fid_seq TO authenticated;
       GRANT USAGE ON SEQUENCE public.ve_bank_transactions_id_seq TO authenticated;
     `)
     const sql = await readFile(new URL('./20261203_ve_dashboard_extensions.sql', import.meta.url), 'utf8')
@@ -54,5 +56,14 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
     const updated = (await db.query('SELECT amount, reference FROM public.ve_bank_transactions ORDER BY id')).rows
     assert.deepEqual(updated.map((row) => Number(row.amount)), [-500, 20])
     assert.deepEqual(updated.map((row) => row.reference), ['T-1-corrected', 'T-1-corrected'])
+    await db.exec("INSERT INTO public.customers (cid, status) VALUES ('C1', 'CONNECTED')")
+    await db.exec("INSERT INTO public.family_accounts (product, slots_total, slots_taken, slot_1) VALUES ('Netflix', 5, 1, 'C1'), ('Netflix', 5, 0, NULL), ('Spotify', 5, 1, 'C1')")
+    await assert.rejects(db.query("SELECT public.ve_move_family_member(1::bigint, 1::smallint, 'C1', 3::bigint)"), /same product/)
+    assert.equal((await db.query('SELECT slot_1 FROM public.family_accounts WHERE fid = 1')).rows[0].slot_1, 'C1')
+    assert.equal((await db.query("SELECT public.ve_move_family_member(1::bigint, 1::smallint, 'C1', 2::bigint) AS slot")).rows[0].slot, 1)
+    assert.deepEqual((await db.query('SELECT slot_1, slots_taken FROM public.family_accounts WHERE fid IN (1, 2) ORDER BY fid')).rows, [{ slot_1: null, slots_taken: 0 }, { slot_1: 'C1', slots_taken: 1 }])
+    await db.query("SELECT public.ve_disconnect_customer('C1')")
+    assert.equal((await db.query("SELECT status FROM public.customers WHERE cid = 'C1'")).rows[0].status, 'DISCONNECTED')
+    assert.deepEqual((await db.query('SELECT slot_1, slots_taken FROM public.family_accounts WHERE fid IN (2, 3) ORDER BY fid')).rows, [{ slot_1: null, slots_taken: 0 }, { slot_1: null, slots_taken: 0 }])
   } finally { await db.close() }
 })

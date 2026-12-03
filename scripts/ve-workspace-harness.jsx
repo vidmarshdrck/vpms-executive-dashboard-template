@@ -11,6 +11,7 @@ import { clearSession, readSession, saveSession, signIn } from '../src/vhpms/aut
 import { buildWorkspace } from '../src/vhpms/veData.js'
 import { fundRows } from '../src/vhpms/veOperations.js'
 import { matchCustomerPayment, matchPlanExpense } from '../src/vhpms/veCustomerPayments.js'
+import { changePreviewFamilyMember, disconnectPreviewCustomer } from '../src/vhpms/veFamilyMembership.js'
 import BusinessWorkspace from '../src/vhpms/BusinessWorkspace.jsx'
 import { CORE_BUSINESS_IDS, buildAdapterModel } from '../src/vhpms/businessSources.js'
 
@@ -21,6 +22,7 @@ const demoSources = {
     { fid: 301, aaid: 'FV301', product: 'Netflix', due_date: '2026-12-05', paid_status: 'Unpaid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C1', slot_2: 'SAMPLE-C2' },
     { fid: 302, aaid: 'FV301', product: 'Spotify', due_date: '2026-12-12', paid_status: 'Paid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C3', slot_2: 'SAMPLE-C2' },
     { fid: 303, aaid: 'FV302', product: 'Apple Music', due_date: '2026-12-18', paid_status: 'Unpaid', slots_total: 5, slots_taken: 1, slot_1: 'SAMPLE-C4' },
+    { fid: 304, aaid: 'FV302', product: 'Netflix', due_date: '2026-12-20', paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
   ] },
   accountAgents: { access: 'ok', rows: [
     { aaid: 'FV301', name: 'Sample owner A', email: 'sample.owner@gmail.com' }, { aaid: 'FV302', name: 'Sample owner B' },
@@ -99,7 +101,8 @@ export function Harness() {
     setSources((current) => ({ ...current, [table]: { ...current[table], rows: change(current[table].rows) } }))
   }
   const previewActions = {
-    customerStatus(id, status) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, status } : row)) },
+    familyMember(sourceId, slot, cid, targetId) { const next = changePreviewFamilyMember(sources.familyAccounts.rows, sources.customers.rows, sourceId, slot, cid, targetId); setSources((current) => ({ ...current, familyAccounts: { ...current.familyAccounts, rows: next.familyAccounts }, customers: { ...current.customers, rows: next.customers } })) },
+    customerStatus(id, status) { if (status === 'DISCONNECTED') { setSources((current) => { const next = disconnectPreviewCustomer(current.familyAccounts.rows, current.customers.rows, id); return { ...current, familyAccounts: { ...current.familyAccounts, rows: next.familyAccounts }, customers: { ...current.customers, rows: next.customers } } }) } else changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, status } : row)) },
     customerDueDate(id, due_date) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, due_date: due_date || null } : row)) },
     customerProducts(id, products) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, products } : row)) },
     customerWhatsApp(id, link, phone) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, whatsapp_link: link, phone } : row)) },
