@@ -3,11 +3,12 @@
 export function accountPerformance(accounts, transactions, start = '', end = '') {
   return (accounts || []).map((account) => {
     const rows = (transactions || []).filter((row) => row.accountId === account.id && (!start || row.date >= start) && (!end || row.date <= end))
+    const external = rows.filter((row) => !row.transferGroup && !/^(internal_transfer_out|transfer_in)$/i.test(row.category || ''))
     return {
       ...account,
       activity: rows.length,
-      income: rows.reduce((sum, row) => sum + Math.max(Number(row.amount) || 0, 0), 0),
-      expenses: rows.reduce((sum, row) => sum + Math.max(-(Number(row.amount) || 0), 0), 0),
+      income: external.reduce((sum, row) => sum + Math.max(Number(row.amount) || 0, 0), 0),
+      expenses: external.reduce((sum, row) => sum + Math.max(-(Number(row.amount) || 0), 0), 0),
     }
   })
 }

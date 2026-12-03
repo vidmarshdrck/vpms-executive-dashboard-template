@@ -12,7 +12,7 @@ import { CORE_BUSINESS_IDS, buildAdapterModel } from './businessSources.js'
 import { EMPTY } from './workspaceCharts.js'
 
 const bundle = await build({
-  stdin: { contents: "export { BusinessHome } from './src/vhpms/BusinessHome.jsx'\nexport { default as BusinessWorkspace } from './src/vhpms/BusinessWorkspace.jsx'\nexport { default as VeWorkspace, FamilyModal, SearchField } from './src/vhpms/VeWorkspace.jsx'\nexport { default as ActivitiesBoard } from './src/vhpms/ActivitiesBoard.jsx'\nexport { default as Shell } from './src/vhpms/Shell.jsx'\nexport { ReportingPeriodProvider, TimeframePopover } from './src/vhpms/TimeframePopover.jsx'", resolveDir: process.cwd() },
+  stdin: { contents: "export { BusinessHome } from './src/vhpms/BusinessHome.jsx'\nexport { default as BusinessWorkspace } from './src/vhpms/BusinessWorkspace.jsx'\nexport { default as VeWorkspace, FamilyModal, SearchField } from './src/vhpms/VeWorkspace.jsx'\nexport { AddCustomer, AddFamilyAccount, FundTransactionFields } from './src/vhpms/VeActionForms.jsx'\nexport { default as ActivitiesBoard } from './src/vhpms/ActivitiesBoard.jsx'\nexport { default as Shell } from './src/vhpms/Shell.jsx'\nexport { ReportingPeriodProvider, TimeframePopover } from './src/vhpms/TimeframePopover.jsx'", resolveDir: process.cwd() },
   bundle: true,
   write: false,
   platform: 'node',
@@ -27,7 +27,7 @@ const code = bundle.outputFiles[0].text.replace(/from "([^"]+)"/g, (_, name) => 
   if (name.startsWith('react') || name.startsWith('@supabase/') || name === 'lucide-react') return `from "file://${require.resolve(name)}"`
   return `from "${name}"`
 })
-const { BusinessHome, BusinessWorkspace, VeWorkspace, FamilyModal, SearchField, ActivitiesBoard, Shell, ReportingPeriodProvider, TimeframePopover } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+const { BusinessHome, BusinessWorkspace, VeWorkspace, FamilyModal, SearchField, AddCustomer, AddFamilyAccount, FundTransactionFields, ActivitiesBoard, Shell, ReportingPeriodProvider, TimeframePopover } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 
 const TODAY = '2026-11-08'
 const SECRET = 'super-secret-value'
@@ -61,6 +61,20 @@ function workspaceModel() {
 function renderWorkspace(model) {
   return renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY }))
 }
+
+test('VE entry forms expose owner search, email and the account flow controls', () => {
+  const model = workspaceModel()
+  const props = { token: 'preview', model, onCreated: () => {}, open: true, onClose: () => {}, previewActions: {} }
+  const customer = renderToStaticMarkup(createElement(AddCustomer, props))
+  assert.match(customer, /name="email"/)
+  const family = renderToStaticMarkup(createElement(AddFamilyAccount, props))
+  assert.match(family, /Start typing an owner name/)
+  assert.doesNotMatch(family, /Existing account owner/)
+  const fund = renderToStaticMarkup(createElement(FundTransactionFields, { model }))
+  for (const label of ['Expense', 'Income', 'Transfer', 'Transaction ID', 'Available slot']) assert.match(fund, new RegExp(label))
+  assert.match(fund, /type="datetime-local"/)
+  assert.doesNotMatch(fund, /name="description"/)
+})
 
 function renderHome(id = 've', books = emptyBooks()) {
   return renderToStaticMarkup(createElement(BusinessHome, { books, businessId: id, onChange: () => { throw new Error('read only') } }))

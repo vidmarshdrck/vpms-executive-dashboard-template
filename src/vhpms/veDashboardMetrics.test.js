@@ -10,6 +10,7 @@ test('account rankings keep currencies separate and use only selected transactio
   ], [
     { accountId: 'a', date: '2026-11-10', amount: 20 },
     { accountId: 'a', date: '2026-11-12', amount: -5 },
+    { accountId: 'a', date: '2026-11-12', amount: -200, category: 'internal_transfer_out', transferGroup: 'group-1' },
     { accountId: 'b', date: '2026-11-12', amount: 30 },
     { accountId: 'c', date: '2026-11-12', amount: 900 },
     { accountId: 'a', date: '2026-10-12', amount: 999 },
@@ -18,6 +19,7 @@ test('account rankings keep currencies separate and use only selected transactio
   assert.equal(zmw.active.id, 'a')
   assert.equal(zmw.income.id, 'b')
   assert.equal(zmw.expenses.id, 'a')
+  assert.equal(zmw.expenses.expenses, 5)
   assert.equal(zmw.cash.id, 'a')
   assert.equal(accountLeaders(rows, 'USD').cash.id, 'c')
 })

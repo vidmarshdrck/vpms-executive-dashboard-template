@@ -47,8 +47,8 @@ export function fundRows(input, accounts) {
   const family = String(input.family_account_id || '').trim() || null
   const slot = input.slot_no ? Number(input.slot_no) : null
   if (slot != null && (!family || !Number.isInteger(slot) || slot < 1 || slot > 5)) throw new Error('Choose a family account and a slot from 1 to 5.')
-  const description = required(input.description, 'Description')
-  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, family_account_id: family, slot_no: slot }
+  const reference = required(input.reference || input.description, 'Transaction ID')
+  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description: reference, reference, family_account_id: family, slot_no: slot }
   const direction = required(input.direction, 'Flow')
   if (direction !== 'transfer') {
     if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
@@ -75,7 +75,7 @@ export function fundRows(input, accounts) {
 
 export async function addCustomer(token, input, env) {
   return insert(clientFor(token, env), 'customers', {
-    cid: crypto.randomUUID(), name: required(input.name, 'Name'), nickname: String(input.nickname || '').trim() || null, phone: String(input.phone || '').trim() || null,
+    cid: crypto.randomUUID(), name: required(input.name, 'Name'), nickname: String(input.nickname || '').trim() || null, phone: String(input.phone || '').trim() || null, email: String(input.email || '').trim() || null,
     products: Array.isArray(input.products) ? input.products : input.product ? [String(input.product)] : [], status: String(input.status || 'CONNECTED'),
     due_date: input.due_date || null,
   })
@@ -85,15 +85,17 @@ export async function addFamilyAccount(token, input, env) {
   const slots = Number(input.slots_total)
   if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be a whole number from 1 to 5.')
   const client = clientFor(token, env)
-  let ownerId = String(input.aaid || '').trim()
+  const ownerName = required(input.owner_name, 'Account owner name')
+  const existing = await client.from('account_agents').select('aaid,name')
+  if (existing.error) throw new Error(`Could not look up account owners: ${existing.error.message}`)
+  const match = (existing.data || []).find((row) => String(row.name || '').trim().toLocaleLowerCase() === ownerName.toLocaleLowerCase())
+  let ownerId = match?.aaid || ''
   if (!ownerId) {
-    const result = await client.from('account_agents').select('aaid')
-    if (result.error) throw new Error(`Could not reserve a family owner ID: ${result.error.message}`)
-    const used = new Set((result.data || []).map((row) => String(row.aaid || '').toUpperCase()))
+    const used = new Set((existing.data || []).map((row) => String(row.aaid || '').toUpperCase()))
     const number = Array.from({ length: 900 }, (_, offset) => 999 - offset).find((candidate) => !used.has(`FV${candidate}`))
     if (!number) throw new Error('All three digit family owner IDs are already in use.')
     ownerId = `FV${number}`
-    await insert(client, 'account_agents', { aaid: ownerId, name: required(input.owner_name, 'Account owner name'), email: String(input.email || '').trim() || null, phone: String(input.owner_phone || '').trim() || null })
+    await insert(client, 'account_agents', { aaid: ownerId, name: ownerName, email: String(input.email || '').trim() || null, phone: String(input.owner_phone || '').trim() || null })
   }
   return insert(client, 'family_accounts', {
     aaid: ownerId, product: required(input.product, 'Product'), due_date: input.due_date || null,
@@ -105,7 +107,12 @@ export async function addFamilyAccount(token, input, env) {
 export async function updateFamilyAccount(token, id, input, env) {
   const slots = Number(input.slots_total)
   if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be a whole number from 1 to 5.')
-  if (input.aaid && input.owner_name) await updateOne(token, 'account_agents', 'aaid', input.aaid, { name: required(input.owner_name, 'Account owner name') }, env)
+  if (input.aaid && input.owner_name) {
+    const contact = { email: String(input.email || '').trim() || null, owner_phone: String(input.owner_phone || '').trim() || null }
+    await updateOne(token, 'account_agents', 'aaid', input.aaid, { name: required(input.owner_name, 'Account owner name'), email: contact.email, phone: contact.owner_phone }, env)
+    const result = await clientFor(token, env).from('family_accounts').update(contact).eq('aaid', input.aaid).select('fid')
+    if (result.error) throw new Error(`Could not update owner contact details: ${result.error.message}`)
+  }
   return updateOne(token, 'family_accounts', 'fid', id, {
     product: required(input.product, 'Product'), due_date: input.due_date || null,
     email: String(input.email || '').trim() || null, owner_phone: String(input.owner_phone || '').trim() || null,
@@ -118,6 +125,27 @@ export async function addFundTransaction(token, input, accounts, env) {
   const result = await clientFor(token, env).from('ve_bank_transactions').insert(rows).select('id')
   if (result.error) throw new Error(`Could not save transaction: ${result.error.message}`)
   return result.data
+}
+
+export async function updateFundTransaction(token, id, input, accounts, env) {
+  const rows = fundRows(input, accounts)
+  const result = await clientFor(token, env).rpc('ve_replace_bank_movement', { p_id: Number(id), p_rows: rows })
+  if (result.error) throw new Error(`Could not update transaction: ${result.error.message}`)
+  return result.data
+}
+
+export async function updateSourceTransaction(token, source, id, input, accounts, env) {
+  const expected = source === 'Order' ? 'income' : source === 'Expense' ? 'expense' : ''
+  if (!expected || input.direction !== expected) throw new Error('The flow of an order or expense is set by its original record.')
+  const [row] = fundRows(input, accounts)
+  if (accounts.find((account) => String(account.id) === String(row.account_id))?.currency !== 'ZMW') throw new Error('Order and expense amounts are recorded in ZMW. Choose a ZMW account.')
+  const common = {
+    date: row.txn_date, txn_at: row.txn_at, amount: Math.abs(row.amount),
+    fund_account_id: row.account_id, transaction_id: row.reference,
+    family_account_id: row.family_account_id, slot_no: row.slot_no,
+  }
+  if (source === 'Order') return updateOne(token, 'orders', 'oid', id, { ...common, product: row.category }, env)
+  return updateOne(token, 'expenses', 'id', id, { ...common, category: row.category }, env)
 }
 
 export async function loadBudgets(token, env) {
@@ -219,8 +247,19 @@ export function updateFamilyActivity(token, id, activity, env) {
 }
 
 export function updateProductActive(token, id, active, env) {
-  if (typeof active !== 'boolean') throw new Error('Choose Active or Inactive.')
+  if (typeof active !== 'boolean') throw new Error('Choose Active or Disabled.')
   return updateOne(token, 'products', 'id', id, { is_active: active }, env, 've')
+}
+
+export async function saveProduct(token, input, id = '', env) {
+  const slots = Number(input.slots_per_account || 5)
+  if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be from 1 to 5.')
+  const price = String(input.price_zmw || '').trim() ? positive(input.price_zmw, 'Price') : null
+  const row = { name: required(input.name, 'Plan name'), category: required(input.category, 'Category'), is_shared_plan: input.is_shared_plan === true || input.is_shared_plan === 'true' || input.is_shared_plan === 'on', slots_per_account: slots, price_zmw: price, is_active: input.is_active !== 'false' }
+  const client = clientFor(token, env).schema('ve').from('products')
+  const result = id ? await client.update(row).eq('id', id).select().single() : await client.insert(row).select().single()
+  if (result.error) throw new Error(`Could not save plan: ${result.error.message}`)
+  return result.data
 }
 
 export function updateFundDetails(token, id, input, env) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addBudget, addCustomer, addFamilyAccount, addFundTransaction, addPlannedPost, loadBudgets, signedPostMediaUrl } from './veOperations.js'
 import VeDialog from './VeDialog.jsx'
+import { toLocalInput } from './veLocalTime.js'
 
 function ActionForm({ title, description, open, onClose, onSave, children }) {
   const [busy, setBusy] = useState(false)
@@ -22,7 +23,7 @@ function ActionForm({ title, description, open, onClose, onSave, children }) {
 export function AddCustomer({ token, model, onCreated, open, onClose, previewActions }) {
   if (!token) return null
   return <ActionForm title="Customer" open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.customer(values); else await addCustomer(token, values); await onCreated() }}>
-    <label>Name<input name="name" required /></label><label>Nickname<input name="nickname" /></label><label>Phone<input name="phone" type="tel" /></label>
+    <label>Name<input name="name" required /></label><label>Nickname<input name="nickname" /></label><label>Phone<input name="phone" type="tel" /></label><label>Email address<input name="email" type="email" placeholder="name@gmail.com" /></label>
     <fieldset className="ve-product-choices ve-action-wide"><legend>Products · select one or more</legend>{model.products.filter((item) => item.active).map((item) => <label key={item.id}><input type="checkbox" name="products" value={item.name} />{item.name}</label>)}</fieldset>
     <label>Status<select name="status"><option>CONNECTED</option><option>DISCONNECTED</option></select></label>
     <label>Due date<input name="due_date" type="date" defaultValue={model.today} /></label>
@@ -30,40 +31,51 @@ export function AddCustomer({ token, model, onCreated, open, onClose, previewAct
 }
 
 export function AddFamilyAccount({ token, model, onCreated, open, onClose, previewActions }) {
+  const [ownerName, setOwnerName] = useState('')
   if (!token) return null
-  return <ActionForm title="Family account" open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.family(values); else await addFamilyAccount(token, values); await onCreated() }}>
-    <label>Existing account owner<select name="aaid"><option value="">Create a new owner</option>{(model.accountAgents || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-    <label>New owner name<input name="owner_name" placeholder="Enter name if new" /></label>
-    <label>Product<select name="product" required><option value="">Choose product</option>{model.products.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
-    <label>Owner email<input name="email" type="email" /></label>
-    <label>Owner phone<input name="owner_phone" type="tel" /></label>
+  const owner = (model.accountAgents || []).find((item) => item.name.trim().toLocaleLowerCase() === ownerName.trim().toLocaleLowerCase())
+  return <ActionForm title="Family account" open={open} onClose={() => { setOwnerName(''); onClose() }} onSave={async (values) => { if (previewActions) await previewActions.family(values); else await addFamilyAccount(token, values); await onCreated() }}>
+    <label className="ve-action-wide">Owner name<input name="owner_name" list="ve-owner-names" required autoComplete="off" value={ownerName} onChange={(event) => setOwnerName(event.target.value)} placeholder="Start typing an owner name" /><datalist id="ve-owner-names">{(model.accountAgents || []).map((item) => <option key={item.id} value={item.name} />)}</datalist></label>
+    {ownerName.trim() && <p className="ve-action-note" role="status">{owner ? `Add another product for ${owner.name} · ID ${owner.id.replace(/^FV/i, '')}` : `Create new owner “${ownerName.trim()}” with the contact details below.`}</p>}
+    <label>Owner phone<input key={owner?.id || 'new'} name="owner_phone" type="tel" defaultValue={owner?.phone || ''} /></label>
+    <label>Owner email<input key={owner?.id || 'new'} name="email" type="email" defaultValue={owner?.email || ''} placeholder="name@gmail.com" /></label>
+    <label>Product<select name="product" required><option value="">Choose product</option>{model.products.filter((item) => item.active).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
     <label>Due date<input name="due_date" type="date" defaultValue={model.today} /></label>
     <label>Slots<input name="slots_total" type="number" min="1" max="5" step="1" defaultValue="5" required /></label>
   </ActionForm>
 }
 
+export function FundTransactionFields({ model, initial = {}, lockedDirection = false }) {
+  const [direction, setDirection] = useState(initial.direction || 'income')
+  const [accountId, setAccountId] = useState(initial.accountId || '')
+  const [toId, setToId] = useState(initial.toAccountId || '')
+  const [familyId, setFamilyId] = useState(initial.familyAccountId || '')
+  const eligibleAccounts = lockedDirection ? model.bankAccounts.filter((item) => item.currency === 'ZMW') : model.bankAccounts
+  const account = eligibleAccounts.find((item) => item.id === accountId)
+  const to = model.bankAccounts.find((item) => item.id === toId)
+  const family = model.accounts.find((item) => item.id === familyId)
+  const products = model.products.filter((item) => item.active).map((item) => item.name)
+  const expenseCategories = [...new Set(['Subscriptions', ...products, ...model.expenses.map((item) => item.category), initial.category, ...model.bankTransactions.map((item) => item.category).filter((item) => item && !/^(sales|transferring|internal_transfer_out|transfer_in)$/i.test(item))].filter(Boolean))]
+  const incomeCategories = [...new Set([...products, 'Other income', initial.category].filter(Boolean))]
+  const slots = family ? Array.from({ length: Math.min(Number(family.slotsTotal) || 5, 5) }, (_, index) => index + 1).filter((slot) => !(family.members || []).some((member) => member.slot === slot) || slot === Number(initial.slot)) : []
+  const accountSelect = <select name="account_id" value={accountId} onChange={(event) => setAccountId(event.target.value)} required><option value="">Choose account</option>{eligibleAccounts.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.currency}</option>)}</select>
+  const categorySelect = <select key={direction} name="category" defaultValue={initial.category || (direction === 'income' ? incomeCategories[0] : 'Subscriptions')} required>{(direction === 'income' ? incomeCategories : expenseCategories).map((item) => <option key={item} value={item}>{item}</option>)}</select>
+  const needsQuote = direction === 'transfer' && account?.currency === 'ZMW' && to?.currency === 'USD'
+  return <>
+    <div className="ve-flow-choice ve-action-wide" role="group" aria-label="Transaction flow">{['expense', 'income', 'transfer'].map((item) => <label key={item} className={direction === item ? 'is-selected' : ''}><input type="radio" name="direction" value={item} checked={direction === item} disabled={lockedDirection && direction !== item} onChange={() => setDirection(item)} />{item.charAt(0).toUpperCase() + item.slice(1)}</label>)}</div>
+    {direction === 'income' ? <><label>From · category{categorySelect}</label><label>To · fund account{accountSelect}</label></> : <><label>From · fund account{accountSelect}</label><label>To · {direction === 'expense' ? 'category' : 'fund account'}{direction === 'expense' ? categorySelect : <select name="to_account_id" value={toId} onChange={(event) => setToId(event.target.value)} required><option value="">Choose destination</option>{model.bankAccounts.filter((item) => item.id !== accountId).map((item) => <option key={item.id} value={item.id}>{item.label} · {item.currency}</option>)}</select>}</label></>}
+    <label>Amount {account?.currency || ''}<input name="amount" type="number" min="0.01" step="0.01" required defaultValue={initial.amount || ''} /></label>
+    <label>Transaction time<input name="occurred_at" type="datetime-local" required defaultValue={initial.occurredAt || toLocalInput()} /></label>
+    <label className="ve-action-wide">Transaction ID<input name="reference" required defaultValue={initial.reference || ''} placeholder="Enter receipt ID, or Cash" /></label>
+    <label>Family account<select name="family_account_id" value={familyId} onChange={(event) => setFamilyId(event.target.value)}><option value="">General · no family account</option>{model.accounts.map((item) => <option key={item.id} value={item.id}>ID {item.ownerCode} · {item.owner} · {item.plan}</option>)}</select></label>
+    <label>Available slot<select name="slot_no" defaultValue={initial.slot || ''} disabled={!familyId}><option value="">No slot</option>{slots.map((slot) => <option key={slot} value={slot}>Slot {slot}</option>)}</select></label>
+    {needsQuote && <><label>FCB USD sell rate · ZMW per USD<input name="fx_rate" type="number" min="0.0001" step="0.0001" required defaultValue={initial.fxRate || ''} /></label><label>FCB quote time<input name="fx_quoted_at" type="datetime-local" required defaultValue={toLocalInput(initial.fxQuotedAt)} /></label><label className="ve-action-wide">FCB quote or receipt reference<input name="fx_evidence" required defaultValue={initial.fxEvidence || ''} /></label></>}
+  </>
+}
+
 export function AddFundTransaction({ token, model, onCreated, open, onClose, previewActions }) {
-  const [direction, setDirection] = useState('income')
-  const [fromId, setFromId] = useState('')
-  const [toId, setToId] = useState('')
   if (!token) return null
-  const from = model.bankAccounts.find((account) => account.id === fromId)
-  const to = model.bankAccounts.find((account) => account.id === toId)
-  const needsQuote = direction === 'transfer' && from?.currency === 'ZMW' && to?.currency === 'USD'
-  const categories = [...new Set(['other', ...model.bankTransactions.map((row) => row.category), ...model.expenses.map((row) => row.category)].filter(Boolean))]
-  return <ActionForm title="Fund transaction" open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.fund(values, model.bankAccounts); else await addFundTransaction(token, values, model.bankAccounts); await onCreated() }}>
-    <label>Flow<select name="direction" value={direction} onChange={(event) => setDirection(event.target.value)}><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></select></label>
-    <label>Fund account<select name="account_id" value={fromId} onChange={(event) => setFromId(event.target.value)} required><option value="">Choose account</option>{model.bankAccounts.map((account) => <option key={account.id} value={account.id}>{account.label} · {account.currency}</option>)}</select></label>
-    {direction === 'transfer' && <label>Transfer to<select name="to_account_id" value={toId} onChange={(event) => setToId(event.target.value)} required><option value="">Choose destination</option>{model.bankAccounts.map((account) => <option key={account.id} value={account.id}>{account.label} · {account.currency}</option>)}</select></label>}
-    <label>Amount {from?.currency || ''}<input name="amount" type="number" min="0.01" step="0.01" required /></label>
-    <label>Transaction time<input name="occurred_at" type="datetime-local" required /></label>
-    <label>Description<input name="description" required /></label>
-    {direction !== 'transfer' && <label>Category<select name="category">{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>}
-    <label>Family account<select name="family_account_id"><option value="">General · no family account</option>{model.accounts.map((account) => <option key={account.id} value={account.id}>{account.owner} · {account.plan} · {account.id}</option>)}</select></label>
-    <label>Slot<input name="slot_no" type="number" min="1" max="5" step="1" placeholder="If linked" /></label>
-    <p className="ve-action-note">This records a bank ledger movement. Customer orders and supplier expenses remain in their existing VE records.</p>
-    {needsQuote && <><label>FCB USD sell rate · ZMW per USD<input name="fx_rate" type="number" min="0.0001" step="0.0001" required /></label><label>FCB quote time<input name="fx_quoted_at" type="datetime-local" required /></label><label>FCB quote or receipt reference<input name="fx_evidence" required placeholder="Reference on your bank record" /></label><p className="ve-action-note">Enter the First Capital Bank selling quote recorded at the transfer time. The rate, quote time, reference, and converted USD amount will be saved with both ledger entries.</p></>}
-  </ActionForm>
+  return <ActionForm title="Fund transaction" description="Enter the details below and confirm the transaction. This records a bank ledger movement; customer orders and supplier expenses stay in their VE records." open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.fund(values, model.bankAccounts); else await addFundTransaction(token, values, model.bankAccounts); await onCreated() }}><FundTransactionFields key={String(open)} model={model} /></ActionForm>
 }
 
 export function CategoryBudgets({ token, model, onCreated, open, onClose, previewActions }) {
