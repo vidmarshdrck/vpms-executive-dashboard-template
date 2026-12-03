@@ -16,7 +16,7 @@ import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, t
 import { AddCustomer, AddFamilyAccount, AddFundTransaction, CategoryBudgets, FundTransactionFields, PlannedPosts } from './VeActionForms.jsx'
 import { toLocalInput } from './veLocalTime.js'
 import VeDialog from './VeDialog.jsx'
-import { saveProduct, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
+import { saveProduct, updateCustomerDueDate, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
 import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, paymentAccounts, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
@@ -117,7 +117,7 @@ export function SearchField({ id, label, placeholder, value, onChange }) {
 
 function slotButton(row, onOpen) {
   const count = `${row.slotsTaken}/${row.slotsTotal}`
-  return <button type="button" className="btn btn-ghost btn-sm slot-count" aria-haspopup="dialog" aria-label={`Slots for ${row.owner}, ${count}`} onClick={() => onOpen(row)}>{count}</button>
+  return <button type="button" className="btn btn-ghost btn-sm slot-count" aria-haspopup="dialog" aria-label={`Slots for ${row.owner}, ${count}`} onClick={(event) => { event.stopPropagation(); onOpen(row) }}>{count}</button>
 }
 
 function accessMessage(access, empty, blocked) {
@@ -129,7 +129,7 @@ function accessMessage(access, empty, blocked) {
   return ''
 }
 
-export function FamilyModal({ account, onClose }) {
+export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
   const panelRef = useRef(null)
   useEffect(() => {
     if (!account) return undefined
@@ -185,7 +185,7 @@ export function FamilyModal({ account, onClose }) {
                   <thead><tr><th>Name</th><th>Slot</th><th>Last payment</th><th className="num">Amount</th></tr></thead>
                   <tbody>
                     {account.members.map((member) => (
-                      <tr key={`${member.cid}-${member.slot}`}>
+                      <tr key={`${member.cid}-${member.slot}`} className={member.cid === highlightCustomerId ? 've-highlight-member' : ''}>
                         <td>{member.name}</td>
                         <td>{member.slot}</td>
                         <td>{member.lastPayment ? paymentDate(member.lastPayment.date) : 'No payment recorded'}</td>
@@ -197,7 +197,7 @@ export function FamilyModal({ account, onClose }) {
               </div>
               <ul className="member-cards record-cards">
                 {account.members.map((member) => (
-                  <li key={`${member.cid}-${member.slot}`} className="record-card">
+                  <li key={`${member.cid}-${member.slot}`} className={`record-card${member.cid === highlightCustomerId ? ' ve-highlight-member' : ''}`}>
                     <div className="record-line">
                       <strong>{member.name}</strong>
                       <span className="num">{member.lastPayment ? formatK(member.lastPayment.amount) : '—'}</span>
@@ -231,7 +231,7 @@ function AccountTable({ accounts, empty, onOpen, onEdit, onWhatsApp, token, onPa
   ]
   return (
     <>
-      <div className="family-table"><DataTable rows={accounts} empty={empty} columns={columns} onDoubleClick={onEdit} /></div>
+      <div className="family-table"><DataTable rows={accounts} empty={empty} columns={columns} onRow={onEdit} /></div>
       <ul className="family-cards record-cards">
         {accounts.map((row) => (
           <li key={row.id} className="record-card account-card">
@@ -362,6 +362,12 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
   const [activity, setActivity] = useState('All')
   const [editingPlan, setEditingPlan] = useState(null)
   const [planError, setPlanError] = useState('')
+  const changePlanStatus = async (row, next) => {
+    if (next === 'Active' && !row.activationBankTransactionId) { setPlanError(''); setEditingPlan(row); return }
+    if (previewActions) await previewActions.productActive(row.id, next === 'Active')
+    else await updateProductActive(token, row.id, next === 'Active')
+    await onCreated()
+  }
   const closeAccount = useCallback(() => setAccount(null), [])
   const message = accessMessage(model.access.familyAccounts, COPY.familyEmpty, COPY.familyBlocked)
   const plansMessage = accessMessage(model.access.products, COPY.plansEmpty, COPY.plansEmpty)
@@ -376,7 +382,7 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
       <FamilyModal account={account} onClose={closeAccount} />
       <VeDialog title={`Edit family account · ${editing?.ownerCode || ''}`} description="Update the owner, plan, due date, and slot capacity. The owner ID stays the same across products." open={Boolean(editing)} onClose={() => setEditing(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setFormError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.familyDetails(editing.id, values); else await updateFamilyAccount(token, editing.id, values); await onCreated(); setEditing(null) } catch (cause) { setFormError(cause.message) } }}><input name="aaid" type="hidden" value={editing?.agentId || ''} readOnly /><label>Account owner<input name="owner_name" defaultValue={editing?.owner || ''} required /></label><label>Email<input name="email" type="email" defaultValue={editing?.email || ''} /></label><label>Phone<input name="owner_phone" type="tel" defaultValue={editing?.phone || ''} /></label><label>Product<select name="product" defaultValue={editing?.plan || ''}>{model.products.map((item) => <option key={item.id}>{item.name}</option>)}</select></label><label>Due date<input name="due_date" type="date" defaultValue={editing?.dueDate === 'Not dated' ? '' : editing?.dueDate || ''} /></label><label>Slots<input name="slots_total" type="number" min="1" max="5" defaultValue={editing?.slotsTotal || 5} /></label><div className="ve-action-submit"><button className="btn btn-ghost" type="button" onClick={() => setEditing(null)}>Cancel</button><button className="btn btn-primary" type="submit">Save changes</button></div></form>{formError && <p className="ve-form-error" role="alert">{formError}</p>}</VeDialog>
       <WhatsAppDialog row={contact} kind="family" onClose={() => setContact(null)} onSave={async (link, phone) => { if (previewActions) await previewActions.familyWhatsApp(contact.id, link, phone); else await updateFamilyWhatsApp(token, contact.id, link, phone); await onCreated() }} />
-      <VeDialog title={editingPlan?.id ? `Edit plan · ${editingPlan.name}` : 'Add plan'} description="Set the product and price. Disable a plan to keep its history while hiding it from new accounts." open={Boolean(editingPlan)} onClose={() => setEditingPlan(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setPlanError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.productSave(values, editingPlan.id); else await saveProduct(token, values, editingPlan.id); await onCreated(); setEditingPlan(null) } catch (cause) { setPlanError(cause.message) } }}><label>Plan name<input name="name" defaultValue={editingPlan?.name || ''} required placeholder="e.g. Prime Video" /></label><label>Category<input name="category" defaultValue={editingPlan?.category || ''} required placeholder="e.g. Streaming" /></label><label>Price · ZMW<input name="price_zmw" type="number" min="0.01" step="0.01" defaultValue={editingPlan?.price ?? ''} placeholder="Optional" /></label><label>Slots per account<input name="slots_per_account" type="number" min="1" max="5" defaultValue={editingPlan?.slots || 5} /></label><label>Sharing<select name="is_shared_plan" defaultValue={editingPlan?.shared === false ? 'false' : 'true'}><option value="true">Shared</option><option value="false">Individual</option></select></label><label>Status<select name="is_active" defaultValue={editingPlan?.active === false ? 'false' : 'true'}><option value="true">Active</option><option value="false">Disabled</option></select></label><div className="ve-action-submit"><button className="btn btn-ghost" type="button" onClick={() => setEditingPlan(null)}>Cancel</button><button className="btn btn-primary" type="submit">Save plan</button></div></form>{planError && <p className="ve-form-error" role="alert">{planError}</p>}</VeDialog>
+      <VeDialog title={editingPlan?.id ? `Edit plan · ${editingPlan.name}` : 'Add plan'} description="Set the monthly price and minimum months. An expense transaction ID from Funds activates a new plan; otherwise it starts disabled." open={Boolean(editingPlan)} onClose={() => setEditingPlan(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setPlanError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.productSave(values, editingPlan.id); else await saveProduct(token, values, editingPlan.id); await onCreated(); setEditingPlan(null) } catch (cause) { setPlanError(cause.message) } }}><label>Plan name<input name="name" defaultValue={editingPlan?.name || ''} required placeholder="e.g. Prime Video" /></label><label>Category<select name="category" defaultValue={editingPlan?.category || 'Streaming'} required>{[...new Set(['Streaming', 'Music', 'Education', 'APIs', 'Software', 'Gaming', 'Other', ...model.products.map((item) => item.category)].filter(Boolean))].map((category) => <option key={category} value={category}>{category}</option>)}</select></label><label>Price per month · ZMW<input name="price_zmw" type="number" min="0.01" step="0.01" defaultValue={editingPlan?.price ?? ''} required /></label><label>Minimum months<input name="default_months" type="number" min="2" max="36" step="1" defaultValue={editingPlan?.months || 2} required /></label><label>Slots per account<input name="slots_per_account" type="number" min="1" max="5" defaultValue={editingPlan?.slots || 5} required /></label><label className="ve-action-wide">Expense transaction ID from Funds<input name="activation_transaction_id" list="ve-plan-expense-ids" defaultValue={editingPlan?.activationTransactionId || ''} placeholder="Optional · leave blank to start disabled" /><datalist id="ve-plan-expense-ids">{model.bankTransactions.filter((row) => Number(row.amount) < 0 && row.reference).map((row) => <option key={row.id} value={row.reference}>{row.reference} · {row.category}</option>)}</datalist></label><div className="ve-action-submit"><button className="btn btn-ghost" type="button" onClick={() => setEditingPlan(null)}>Cancel</button><button className="btn btn-primary" type="submit">Save plan</button></div></form>{planError && <p className="ve-form-error" role="alert">{planError}</p>}</VeDialog>
       {message ? <Message>{message}</Message> : (
         <Panel>
           <div className="ve-customer-controls">
@@ -398,9 +404,11 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
                 columns={[
                   { key: 'name', label: 'Plan', cell: (row) => row.name },
                   { key: 'category', label: 'Category', cell: (row) => sentenceCase(row.category) },
-                  { key: 'slots', label: 'Slots', cell: (row) => (row.shared ? `${row.slots ?? '—'} shared` : 'Not shared') },
-                  { key: 'price', className: 'num', label: 'Price', cell: (row) => (row.price == null ? 'Not recorded' : formatK(row.price)) },
-                  { key: 'status', label: 'Status', cell: (row) => token ? <EditableStatus value={row.active ? 'Active' : 'Disabled'} options={['Active', 'Disabled']} label={`Status for ${row.name}`} onSave={async (next) => { if (previewActions) await previewActions.productActive(row.id, next === 'Active'); else await updateProductActive(token, row.id, next === 'Active'); await onCreated() }} /> : <StatusChip value={row.active ? 'Active' : 'Disabled'} /> },
+                  { key: 'slots', label: 'Slots', cell: (row) => row.slots ?? '—' },
+                  { key: 'price', className: 'num', label: 'Price / month', cell: (row) => (row.price == null ? 'Not recorded' : formatK(row.price)) },
+                  { key: 'months', className: 'num', label: 'Minimum months', cell: (row) => row.months || 2 },
+                  { key: 'threeMonths', className: 'num', label: 'Price / 3 months', cell: (row) => row.price == null ? 'Not recorded' : formatK(row.price * 3) },
+                  { key: 'status', label: 'Status', cell: (row) => token ? <EditableStatus value={row.active ? 'Active' : 'Disabled'} options={['Active', 'Disabled']} label={`Status for ${row.name}`} onSave={(next) => changePlanStatus(row, next)} /> : <StatusChip value={row.active ? 'Active' : 'Disabled'} /> },
                 ]}
               />
             </div>
@@ -409,10 +417,10 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
                 <li key={row.id} className="record-card">
                   <div className="record-line">
                     <strong>{row.name}</strong>
-                    <span className="num">{row.price == null ? 'Not recorded' : formatK(row.price)}</span>
+                    <span className="num">{row.price == null ? 'Not recorded' : `${formatK(row.price)} / month`}</span>
                   </div>
-                  <p className="record-meta">{sentenceCase(row.category)} · {row.shared ? `${row.slots ?? '—'} shared` : 'Not shared'}</p>
-                  {token ? <EditableStatus value={row.active ? 'Active' : 'Disabled'} options={['Active', 'Disabled']} label={`Status for ${row.name}`} onSave={async (next) => { if (previewActions) await previewActions.productActive(row.id, next === 'Active'); else await updateProductActive(token, row.id, next === 'Active'); await onCreated() }} /> : <StatusChip value={row.active ? 'Active' : 'Disabled'} />}
+                  <p className="record-meta">{sentenceCase(row.category)} · {row.slots ?? '—'} slots · minimum {row.months || 2} months · 3 months {row.price == null ? '—' : formatK(row.price * 3)}</p>
+                  {token ? <EditableStatus value={row.active ? 'Active' : 'Disabled'} options={['Active', 'Disabled']} label={`Status for ${row.name}`} onSave={(next) => changePlanStatus(row, next)} /> : <StatusChip value={row.active ? 'Active' : 'Disabled'} />}
                   {token && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingPlan(row)}>Edit plan</button>}
                 </li>
               ))}
@@ -454,15 +462,24 @@ function Customers({ model, token, onCreated, previewActions }) {
   const [contact, setContact] = useState(null)
   const [productError, setProductError] = useState('')
   const [savingProduct, setSavingProduct] = useState(false)
+  const [familyFocus, setFamilyFocus] = useState(null)
+  const [dueCustomer, setDueCustomer] = useState(null)
+  const [dueError, setDueError] = useState('')
   const message = accessMessage(model.access.customers, '', COPY.customersBlocked)
   const statuses = [...new Set(model.customers.map((row) => row.status))]
   const rows = filterCustomers(model.customers, { status, query })
   const emptyCopy = customerResultMessage(query, rows.length)
   const openProducts = (row) => { setProductCustomer(row); setSelectedProducts(String(row.products || '').split(',').map((part) => part.trim()).filter((part) => part && part !== 'None')); setProductError('') }
-  const familyFor = (row) => model.accounts.flatMap((account) => account.members.filter((member) => member.cid === row.id).map((member) => `Family ${account.ownerCode || account.id} · slot ${member.slot}`)).join('; ') || 'No current slot'
+  const familyFor = (row) => {
+    const seats = model.accounts.flatMap((account) => account.members.filter((member) => member.cid === row.id).map((member) => ({ account, member })))
+    return seats.length ? <span className="ve-family-links">{seats.map(({ account, member }) => <button key={`${account.id}-${member.slot}`} type="button" className="ve-cell-edit" aria-haspopup="dialog" onClick={() => setFamilyFocus({ account, customerId: row.id })}>Family {account.ownerCode || account.id} · slot {member.slot}</button>)}</span> : 'No current slot'
+  }
+  const customerStatus = (row) => token && ['CONNECTED', 'DISCONNECTED'].includes(row.status) ? <EditableStatus value={row.status} options={['CONNECTED', 'DISCONNECTED']} label={`Status for ${row.name}`} onSave={async (next) => { if (previewActions) await previewActions.customerStatus(row.id, next); else await updateCustomerStatus(token, row.id, next); await onCreated() }} /> : <StatusMark value={row.status} />
   return (
     <>
       <h2 className="sr-only">Customers</h2>
+      <FamilyModal account={familyFocus?.account} highlightCustomerId={familyFocus?.customerId} onClose={() => setFamilyFocus(null)} />
+      <VeDialog title={`Edit due date · ${dueCustomer?.name || ''}`} description="The date was calculated when the payment was matched. Change it here when the customer's renewal date changes." open={Boolean(dueCustomer)} onClose={() => setDueCustomer(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setDueError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.customerDueDate(dueCustomer.id, values.due_date); else await updateCustomerDueDate(token, dueCustomer.id, values.due_date); await onCreated(); setDueCustomer(null) } catch (cause) { setDueError(cause.message) } }}><label>Due date<input name="due_date" type="date" defaultValue={dueCustomer?.dueDate === 'Not dated' ? '' : dueCustomer?.dueDate || ''} /></label><div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={() => setDueCustomer(null)}>Cancel</button><button type="submit" className="btn btn-primary">Save date</button></div></form>{dueError && <p className="ve-form-error" role="alert">{dueError}</p>}</VeDialog>
       {message ? <Message>{message}</Message> : (
         <section className="card" style={{ marginBottom: 16 }}>
           <div className="card-body">
@@ -476,9 +493,9 @@ function Customers({ model, token, onCreated, previewActions }) {
               empty={emptyCopy}
               columns={[
                 { key: 'name', label: <ColumnLabel icon="user">Name</ColumnLabel>, cell: (row) => <>{row.name}{row.nickname && <small className="ve-nickname">{row.nickname}</small>}</> },
-                { key: 'due', label: <ColumnLabel icon="calendar">Due date</ColumnLabel>, cell: (row) => row.dueDate },
+                { key: 'due', label: <ColumnLabel icon="calendar">Due date</ColumnLabel>, cell: (row) => token ? <button type="button" className="ve-cell-edit" onClick={() => { setDueError(''); setDueCustomer(row) }} aria-label={`Edit due date for ${row.name}`}>{row.dueDate}</button> : row.dueDate },
                 { key: 'products', label: <ColumnLabel icon="package">Products</ColumnLabel>, cell: (row) => <button type="button" className="ve-cell-edit" title="Double click to edit products" onDoubleClick={() => openProducts(row)} onClick={() => { if (window.matchMedia('(pointer: coarse)').matches) openProducts(row) }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') openProducts(row) }}>{row.products}</button> },
-                { key: 'status', label: <ColumnLabel icon="activity">Status</ColumnLabel>, cell: (row) => token ? <EditableStatus value={row.status} options={['CONNECTED', 'DISCONNECTED']} label={`Status for ${row.name}`} onSave={async (next) => { if (previewActions) await previewActions.customerStatus(row.id, next); else await updateCustomerStatus(token, row.id, next); await onCreated() }} /> : <StatusMark value={row.status} /> },
+                { key: 'status', label: <ColumnLabel icon="activity">Status</ColumnLabel>, cell: customerStatus },
                 { key: 'family', label: <ColumnLabel icon="layers">Family / slot</ColumnLabel>, cell: familyFor },
                 { key: 'lastAmount', label: <ColumnLabel icon="wallet">Last amount</ColumnLabel>, cell: (row) => row.lastPayment ? formatK(row.lastPayment.amount) : '—' },
                 { key: 'spent', label: <ColumnLabel icon="wallet">LTV</ColumnLabel>, cell: (row) => formatK(row.totalSpent) },
@@ -491,9 +508,10 @@ function Customers({ model, token, onCreated, previewActions }) {
                 <li key={row.id} className="record-card ve-customer-card">
                   <div className="record-line">
                     <strong>{row.name}</strong>
-                    {token ? <EditableStatus value={row.status} options={['CONNECTED', 'DISCONNECTED']} label={`Status for ${row.name}`} onSave={async (next) => { if (previewActions) await previewActions.customerStatus(row.id, next); else await updateCustomerStatus(token, row.id, next); await onCreated() }} /> : <StatusMark value={row.status} />}
+                    {customerStatus(row)}
                   </div>
                   <button type="button" className="ve-cell-edit record-meta" onClick={() => openProducts(row)}>{row.products} · Edit products</button>
+                  <button type="button" className="ve-cell-edit record-meta" onClick={() => { setDueError(''); setDueCustomer(row) }}>Due date · {row.dueDate}</button>
                   <p className="record-meta">{familyFor(row)}</p>
                   <p className="record-meta">{row.lastPayment ? `Last payment ${paymentDate(row.lastPayment.date)} · ${formatK(row.lastPayment.amount)}` : 'No payment recorded'}</p>
                   <p className="record-meta">LTV {formatK(row.totalSpent)}</p>

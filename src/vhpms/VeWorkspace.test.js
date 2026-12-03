@@ -86,6 +86,9 @@ test('VE entry forms expose owner search, email and the account flow controls', 
   const props = { token: 'preview', model, onCreated: () => {}, open: true, onClose: () => {}, previewActions: {} }
   const customer = renderToStaticMarkup(createElement(AddCustomer, props))
   assert.match(customer, /name="email"/)
+  assert.doesNotMatch(customer, /name="due_date"|name="date_joined"|name="status"/)
+  assert.match(customer, /Products of interest/)
+  assert.match(customer, /Save contact details as a lead/)
   const family = renderToStaticMarkup(createElement(AddFamilyAccount, props))
   assert.match(family, /Start typing an owner name/)
   assert.doesNotMatch(family, /Existing account owner/)
@@ -93,6 +96,17 @@ test('VE entry forms expose owner search, email and the account flow controls', 
   for (const label of ['Expense', 'Income', 'Transfer', 'Transaction ID', 'Available slot']) assert.match(fund, new RegExp(label))
   assert.match(fund, /type="datetime-local"/)
   assert.doesNotMatch(fund, /name="description"/)
+})
+
+test('family popup marks the selected customer and plan table shows monthly pricing', () => {
+  const model = workspaceModel()
+  const modal = renderToStaticMarkup(createElement(FamilyModal, { account: model.accounts[0], highlightCustomerId: 'C1', onClose: () => {} }))
+  assert.match(modal, /ve-highlight-member/)
+  assert.match(modal, /Amara Banda/)
+  const page = renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY, token: 'preview' }))
+  assert.match(page, /Price \/ month/)
+  assert.match(page, /Minimum months/)
+  assert.match(page, /Price \/ 3 months/)
 })
 
 function renderHome(id = 've', books = emptyBooks()) {

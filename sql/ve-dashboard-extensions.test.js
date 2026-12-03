@@ -22,6 +22,7 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
       CREATE TABLE public.ve_bank_transactions (id bigserial PRIMARY KEY, account_id text, txn_date date, amount numeric, description text, reference text, category text, balance numeric, orig_amount_usd numeric, fx_rate numeric);
       CREATE TABLE public.ve_bank_accounts (id text PRIMARY KEY);
       CREATE TABLE public.customers (cid text PRIMARY KEY);
+      CREATE SCHEMA ve; CREATE TABLE ve.products (id text PRIMARY KEY);
       CREATE TABLE public.orders (oid text PRIMARY KEY);
       CREATE TABLE public.expenses (id serial PRIMARY KEY, family_account_id text);
       CREATE TABLE public.family_accounts (fid serial PRIMARY KEY);

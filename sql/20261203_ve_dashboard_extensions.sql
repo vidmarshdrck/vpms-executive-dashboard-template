@@ -5,7 +5,9 @@ BEGIN;
 ALTER TABLE public.customers
   ADD COLUMN IF NOT EXISTS nickname text,
   ADD COLUMN IF NOT EXISTS email text,
-  ADD COLUMN IF NOT EXISTS whatsapp_link text;
+  ADD COLUMN IF NOT EXISTS whatsapp_link text,
+  ADD COLUMN IF NOT EXISTS payment_transaction_id text,
+  ADD COLUMN IF NOT EXISTS payment_bank_transaction_id bigint;
 
 ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS fund_account_id text,
@@ -39,6 +41,18 @@ ALTER TABLE public.ve_bank_transactions
   ADD COLUMN IF NOT EXISTS fx_source text,
   ADD COLUMN IF NOT EXISTS fx_evidence text,
   ADD COLUMN IF NOT EXISTS transfer_group uuid;
+
+CREATE UNIQUE INDEX IF NOT EXISTS customers_payment_bank_transaction_id_key
+  ON public.customers (payment_bank_transaction_id)
+  WHERE payment_bank_transaction_id IS NOT NULL;
+
+ALTER TABLE ve.products
+  ADD COLUMN IF NOT EXISTS activation_transaction_id text,
+  ADD COLUMN IF NOT EXISTS activation_bank_transaction_id bigint;
+
+CREATE UNIQUE INDEX IF NOT EXISTS products_activation_bank_transaction_id_key
+  ON ve.products (activation_bank_transaction_id)
+  WHERE activation_bank_transaction_id IS NOT NULL;
 
 -- Replace one bank movement, including both legs of a transfer, in one
 -- transaction. SECURITY INVOKER keeps the existing table RLS in force.

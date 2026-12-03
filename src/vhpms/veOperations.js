@@ -1,4 +1,5 @@
 import { createVeClient } from './veData.js'
+import { matchCustomerPayment, matchPlanExpense } from './veCustomerPayments.js'
 
 const MEDIA_BUCKET = 've-post-media'
 const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime'])
@@ -76,10 +77,27 @@ export function fundRows(input, accounts) {
 }
 
 export async function addCustomer(token, input, env) {
-  return insert(clientFor(token, env), 'customers', {
+  const client = clientFor(token, env)
+  const products = Array.isArray(input.products) ? input.products.filter(Boolean) : input.product ? [String(input.product)] : []
+  const paymentRequested = input.payment_status === 'PAID'
+  if (paymentRequested && !products.length) throw new Error('Choose a product before linking a payment.')
+  let payment = null
+  if (paymentRequested) {
+    const reference = required(input.transaction_id, 'Transaction ID')
+    const [ledger, linked] = await Promise.all([
+      client.from('ve_bank_transactions').select('id,reference,amount,category,txn_date,months_paid').ilike('reference', reference),
+      client.from('customers').select('payment_bank_transaction_id').not('payment_bank_transaction_id', 'is', null),
+    ])
+    if (ledger.error) throw new Error(`Could not verify the fund transaction: ${ledger.error.message}`)
+    if (linked.error) throw new Error(`Could not check existing customer payments: ${linked.error.message}`)
+    payment = matchCustomerPayment(reference, ledger.data, linked.data)
+  }
+  return insert(client, 'customers', {
     cid: crypto.randomUUID(), name: required(input.name, 'Name'), nickname: String(input.nickname || '').trim() || null, phone: String(input.phone || '').trim() || null, email: String(input.email || '').trim() || null,
-    products: Array.isArray(input.products) ? input.products : input.product ? [String(input.product)] : [], status: String(input.status || 'CONNECTED'),
-    due_date: input.due_date || null,
+    products, status: payment ? 'PAID' : 'LEAD',
+    due_date: payment?.dueDate || null, date_joined: new Date().toISOString().slice(0, 10),
+    payment_transaction_id: payment?.reference || null, payment_bank_transaction_id: payment?.id || null,
+    total_spent: payment?.amount || 0,
   })
 }
 
@@ -88,7 +106,7 @@ export async function addFamilyAccount(token, input, env) {
   if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be a whole number from 1 to 5.')
   const client = clientFor(token, env)
   const ownerName = required(input.owner_name, 'Account owner name')
-  const existing = await client.from('account_agents').select('aaid,name')
+  const existing = await client.from('account_agents').select('aaid,name,email,phone')
   if (existing.error) throw new Error(`Could not look up account owners: ${existing.error.message}`)
   const match = (existing.data || []).find((row) => String(row.name || '').trim().toLocaleLowerCase() === ownerName.toLocaleLowerCase())
   let ownerId = match?.aaid || ''
@@ -99,9 +117,12 @@ export async function addFamilyAccount(token, input, env) {
     ownerId = `FV${number}`
     await insert(client, 'account_agents', { aaid: ownerId, name: ownerName, email: String(input.email || '').trim() || null, phone: String(input.owner_phone || '').trim() || null })
   }
+  const duplicate = await client.from('family_accounts').select('fid').eq('aaid', ownerId).ilike('product', required(input.product, 'Product')).limit(1)
+  if (duplicate.error) throw new Error(`Could not check the owner's products: ${duplicate.error.message}`)
+  if (duplicate.data?.length) throw new Error('This owner already has a family account for that product.')
   return insert(client, 'family_accounts', {
     aaid: ownerId, product: required(input.product, 'Product'), due_date: input.due_date || null,
-    email: String(input.email || '').trim() || null, owner_phone: String(input.owner_phone || '').trim() || null,
+    email: String(input.email || match?.email || '').trim() || null, owner_phone: String(input.owner_phone || match?.phone || '').trim() || null,
     paid_status: 'Unpaid', slots_total: slots, slots_taken: 0,
   })
 }
@@ -207,8 +228,14 @@ async function updateOne(token, table, key, id, changes, env, schema = 'public')
 }
 
 export function updateCustomerStatus(token, id, status, env) {
-  if (!['CONNECTED', 'DISCONNECTED'].includes(status)) throw new Error('Choose Connected or Disconnected.')
+  if (!['LEAD', 'PAID', 'CONNECTED', 'DISCONNECTED'].includes(status)) throw new Error('Choose a customer status.')
   return updateOne(token, 'customers', 'cid', id, { status }, env)
+}
+
+export function updateCustomerDueDate(token, id, dueDate, env) {
+  const date = String(dueDate || '').trim()
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Enter a valid due date.')
+  return updateOne(token, 'customers', 'cid', id, { due_date: date || null }, env)
 }
 
 export async function addCustomerProduct(token, id, product, env) {
@@ -248,17 +275,38 @@ export function updateFamilyActivity(token, id, activity, env) {
   return updateOne(token, 'family_accounts', 'fid', id, { activity_status: activity }, env)
 }
 
-export function updateProductActive(token, id, active, env) {
+export async function updateProductActive(token, id, active, env) {
   if (typeof active !== 'boolean') throw new Error('Choose Active or Disabled.')
+  if (active) {
+    const result = await clientFor(token, env).schema('ve').from('products').select('activation_bank_transaction_id').eq('id', id).single()
+    if (result.error) throw new Error(`Could not check plan payment: ${result.error.message}`)
+    if (!result.data?.activation_bank_transaction_id) throw new Error('Add an expense transaction ID in the plan editor before activating it.')
+  }
   return updateOne(token, 'products', 'id', id, { is_active: active }, env, 've')
 }
 
 export async function saveProduct(token, input, id = '', env) {
   const slots = Number(input.slots_per_account || 5)
   if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be from 1 to 5.')
-  const price = String(input.price_zmw || '').trim() ? positive(input.price_zmw, 'Price') : null
-  const row = { name: required(input.name, 'Plan name'), category: required(input.category, 'Category'), is_shared_plan: input.is_shared_plan === true || input.is_shared_plan === 'true' || input.is_shared_plan === 'on', slots_per_account: slots, price_zmw: price, is_active: input.is_active !== 'false' }
-  const client = clientFor(token, env).schema('ve').from('products')
+  const months = Number(input.default_months || 2)
+  if (!Number.isInteger(months) || months < 2 || months > 36) throw new Error('Minimum months must be from 2 to 36.')
+  const price = positive(input.price_zmw, 'Price per month')
+  const root = clientFor(token, env)
+  const reference = String(input.activation_transaction_id || '').trim()
+  let expense = null
+  if (reference) {
+    const [ledger, linked] = await Promise.all([
+      root.from('ve_bank_transactions').select('id,reference,amount,category').ilike('reference', reference),
+      root.schema('ve').from('products').select('id,activation_bank_transaction_id').not('activation_bank_transaction_id', 'is', null),
+    ])
+    if (ledger.error) throw new Error(`Could not verify the expense transaction: ${ledger.error.message}`)
+    if (linked.error) throw new Error(`Could not check linked plan expenses: ${linked.error.message}`)
+    expense = matchPlanExpense(reference, ledger.data, (linked.data || []).filter((row) => String(row.id) !== String(id)))
+  }
+  const row = { name: required(input.name, 'Plan name'), category: required(input.category, 'Category'), slots_per_account: slots, default_months: months, price_zmw: price }
+  if (!id) Object.assign(row, { is_shared_plan: true, is_active: Boolean(expense) })
+  if (expense) Object.assign(row, { activation_transaction_id: expense.reference, activation_bank_transaction_id: expense.id, is_active: true })
+  const client = root.schema('ve').from('products')
   const result = id ? await client.update(row).eq('id', id).select().single() : await client.insert(row).select().single()
   if (result.error) throw new Error(`Could not save plan: ${result.error.message}`)
   return result.data

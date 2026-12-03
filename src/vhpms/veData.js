@@ -9,12 +9,12 @@ import { dateInPeriod, periodBounds } from './reportingPeriod.js'
 export { VE_UPCOMING } from './veUpcoming.js'
 
 export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5,email,owner_phone,whatsapp_link,activity_status'
-export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,email,products,status,total_spent,due_date,date_joined,whatsapp_link'
+export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,email,products,status,total_spent,due_date,date_joined,whatsapp_link,payment_transaction_id,payment_bank_transaction_id'
 export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status,fund_account_id,transaction_id,txn_at,family_account_id,slot_no'
 export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee,fund_account_id,transaction_id,txn_at,slot_no'
 export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
-export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active'
+export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active,activation_transaction_id,activation_bank_transaction_id'
 export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,reported_balance,cards,created_at'
 export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
 export const AGENT_COLUMNS = 'aaid,name,phone,email'
@@ -140,6 +140,8 @@ function mapCustomer(row) {
     whatsappLink: String(row.whatsapp_link || '').trim(),
     dueDate: isoDate(row.due_date) || 'Not dated',
     joined: isoDate(row.date_joined),
+    paymentTransactionId: String(row.payment_transaction_id || ''),
+    paymentBankTransactionId: row.payment_bank_transaction_id == null ? '' : String(row.payment_bank_transaction_id),
     products: productList(row.products) || 'None',
     status: String(row.status || '').trim() || 'Unspecified',
     totalSpent: amountOrZero(row.total_spent),
@@ -395,6 +397,8 @@ function mapProduct(row) {
     months: row.default_months == null ? null : Number(row.default_months),
     price: parseAmount(row.price_zmw),
     active: row.is_active !== false,
+    activationTransactionId: String(row.activation_transaction_id || ''),
+    activationBankTransactionId: row.activation_bank_transaction_id == null ? '' : String(row.activation_bank_transaction_id),
   }
 }
 
@@ -633,6 +637,12 @@ export function buildWorkspace(sources, today = todayIso()) {
   const bankTxnSource = sources.bankTransactions || { access: 'empty', rows: [] }
   const bankAccounts = bankSource.access === 'ok' ? bankSource.rows.map(mapBankAccount).sort((a, b) => a.currency.localeCompare(b.currency) || a.label.localeCompare(b.label)) : []
   const bankTransactions = bankTxnSource.access === 'ok' ? bankTxnSource.rows.map(mapBankTransaction) : []
+  const bankById = new Map(bankTransactions.map((row) => [row.id, row]))
+  for (const customer of customers) {
+    const payment = bankById.get(customer.paymentBankTransactionId)
+    if (!payment || payment.amount <= 0) continue
+    if (!customer.lastPayment || payment.date > customer.lastPayment.date) customer.lastPayment = { date: payment.date, amount: payment.amount }
+  }
   const connected = new Set(accounts.flatMap((account) => account.members.map((member) => member.cid)))
   return {
     today,

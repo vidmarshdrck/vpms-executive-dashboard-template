@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { addBudget, addCustomer, addFamilyAccount, addFundTransaction, addPlannedPost, loadBudgets, signedPostMediaUrl } from './veOperations.js'
 import VeDialog from './VeDialog.jsx'
 import { toLocalInput } from './veLocalTime.js'
+import { matchCustomerPayment } from './veCustomerPayments.js'
 
 function ActionForm({ title, description, open, onClose, onSave, children }) {
   const [busy, setBusy] = useState(false)
@@ -21,12 +22,18 @@ function ActionForm({ title, description, open, onClose, onSave, children }) {
 }
 
 export function AddCustomer({ token, model, onCreated, open, onClose, previewActions }) {
+  const [selectedProducts, setSelectedProducts] = useState([])
+  const [paymentStatus, setPaymentStatus] = useState('LEAD')
+  const [reference, setReference] = useState('')
   if (!token) return null
-  return <ActionForm title="Customer" open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.customer(values); else await addCustomer(token, values); await onCreated() }}>
+  const eligible = model.bankTransactions.filter((row) => Number(row.amount) > 0 && !/^(transfer_in|internal_transfer_out)$/i.test(String(row.category || '')) && row.reference)
+  let match = null
+  let matchError = ''
+  if (reference.trim()) { try { match = matchCustomerPayment(reference, model.bankTransactions, model.customers) } catch (cause) { matchError = cause.message } }
+  return <ActionForm title="Customer" description="Save contact details as a lead. If a selected product has been paid for, link its transaction ID from Funds; the due date will be calculated from the payment date." open={open} onClose={() => { setSelectedProducts([]); setPaymentStatus('LEAD'); setReference(''); onClose() }} onSave={async (values) => { if (previewActions) await previewActions.customer(values); else await addCustomer(token, values); await onCreated(); setSelectedProducts([]); setPaymentStatus('LEAD'); setReference('') }}>
     <label>Name<input name="name" required /></label><label>Nickname<input name="nickname" /></label><label>Phone<input name="phone" type="tel" /></label><label>Email address<input name="email" type="email" placeholder="name@gmail.com" /></label>
-    <fieldset className="ve-product-choices ve-action-wide"><legend>Products · select one or more</legend>{model.products.filter((item) => item.active).map((item) => <label key={item.id}><input type="checkbox" name="products" value={item.name} />{item.name}</label>)}</fieldset>
-    <label>Status<select name="status"><option>CONNECTED</option><option>DISCONNECTED</option></select></label>
-    <label>Due date<input name="due_date" type="date" defaultValue={model.today} /></label>
+    <fieldset className="ve-product-choices ve-action-wide"><legend>Products of interest · optional</legend>{model.products.filter((item) => item.active).map((item) => <label key={item.id}><input type="checkbox" name="products" value={item.name} checked={selectedProducts.includes(item.name)} onChange={(event) => setSelectedProducts((current) => event.target.checked ? [...current, item.name] : current.filter((name) => name !== item.name))} />{item.name}</label>)}</fieldset>
+    {selectedProducts.length > 0 && <><label>Payment status<select name="payment_status" value={paymentStatus} onChange={(event) => { setPaymentStatus(event.target.value); setReference('') }}><option value="LEAD">Not paid · lead</option><option value="PAID">Payment received</option></select></label>{paymentStatus === 'PAID' && <label>Transaction ID from Funds<input name="transaction_id" list="ve-customer-fund-ids" value={reference} onChange={(event) => setReference(event.target.value)} required placeholder="Select or enter transaction ID" /><datalist id="ve-customer-fund-ids">{eligible.map((row) => <option key={row.id} value={row.reference}>{row.reference} · {row.date} · {row.amount}</option>)}</datalist></label>}{paymentStatus === 'PAID' && reference.trim() && <p className={`ve-action-note ve-action-wide${matchError ? ' ve-form-error' : ''}`} role="status">{matchError || `Matched payment ${match.date} · ${match.amount}. Due date: ${match.dueDate}.`}</p>}</>}
   </ActionForm>
 }
 
