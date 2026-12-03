@@ -1,0 +1,42 @@
+name: Publish VE GitHub preview
+
+on:
+  push:
+    branches: [codex/ve-dashboard-workflow]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    environment:
+      name: ve-preview
+      url: ${{ steps.deployment.outputs.page_url }}ve-preview/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_BASE_PATH: /vpms-executive-dashboard-template/
+      - run: node scripts/build-ve-preview.mjs
+        env:
+          VITE_BASE_PATH: /vpms-executive-dashboard-template/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
