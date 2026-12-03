@@ -22,7 +22,8 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
       CREATE TABLE public.ve_bank_transactions (id bigserial PRIMARY KEY, account_id text, txn_date date, amount numeric, description text, reference text, category text, balance numeric, orig_amount_usd numeric, fx_rate numeric);
       CREATE TABLE public.ve_bank_accounts (id text PRIMARY KEY);
       CREATE TABLE public.customers (cid text PRIMARY KEY);
-      CREATE SCHEMA ve; CREATE TABLE ve.products (id text PRIMARY KEY);
+      CREATE SCHEMA ve; CREATE TABLE ve.products (id text PRIMARY KEY, name text, price_zmw numeric, default_months integer);
+      INSERT INTO ve.products (id, name) VALUES ('p1', 'Netflix'), ('p2', 'Super Duolingo');
       CREATE TABLE public.orders (oid text PRIMARY KEY);
       CREATE TABLE public.expenses (id serial PRIMARY KEY, family_account_id text);
       CREATE TABLE public.family_accounts (fid serial PRIMARY KEY);
@@ -33,6 +34,7 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
     const sql = await readFile(new URL('./20261203_ve_dashboard_extensions.sql', import.meta.url), 'utf8')
     await db.exec(sql)
     await db.exec(sql)
+    assert.deepEqual((await db.query("SELECT name, price_zmw, default_months FROM ve.products ORDER BY name")).rows.map((row) => [row.name, Number(row.price_zmw), row.default_months]), [['Netflix', 100, 2], ['Super Duolingo', 50, 3]])
     await db.exec(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);`)
     await db.exec(`INSERT INTO public.ve_budgets (month, category, actual_source, planned_zmw) VALUES ('2026-12-01', 'Airtime', 'expenses', 100)`)
     assert.equal((await db.query('SELECT * FROM public.ve_budgets')).rows.length, 1)

@@ -27,14 +27,14 @@ const demoSources = {
   ] },
   customers: { access: 'ok', rows: [
     { cid: 'SAMPLE-C1', name: 'Sample customer A', phone: '', email: 'sample.customer@gmail.com', products: ['Netflix'], status: 'CONNECTED', total_spent: 300, due_date: '2026-12-05' },
-    { cid: 'SAMPLE-C2', name: 'Sample customer B', phone: '', products: ['Netflix', 'Spotify'], status: 'CONNECTED', total_spent: 440, due_date: '2027-02-02' },
+    { cid: 'SAMPLE-C2', name: 'Sample customer B', phone: '', products: ['Netflix', 'Spotify'], status: 'CONNECTED', total_spent: 290, due_date: '2027-02-02' },
     { cid: 'SAMPLE-C3', name: 'Sample customer C', phone: '', products: ['Spotify'], status: 'DISCONNECTED', total_spent: 80, due_date: '2026-12-12' },
     { cid: 'SAMPLE-C4', name: 'Sample customer D', phone: '', products: ['Apple Music'], status: 'CONNECTED', total_spent: 70, due_date: '2026-12-18' },
   ] },
   orders: { access: 'ok', rows: [
     { oid: 'SAMPLE-O1', date: '2026-11-03', amount: 200, months: 2, product: 'Netflix', cid: 'SAMPLE-C1', status: 'CONNECTED', fund_account_id: 'sample-mtn', transaction_id: 'DEMO-ORDER-1', txn_at: '2026-11-03T09:10:00Z' },
-    { oid: 'SAMPLE-O2', date: '2026-12-02', amount: 280, months: 2, product: 'Netflix', cid: 'SAMPLE-C2', status: 'CONNECTED', transaction_id: 'DEMO-COMBO-1' },
-    { oid: 'SAMPLE-O3', date: '2026-12-02', amount: 160, months: 2, product: 'Spotify', cid: 'SAMPLE-C2', status: 'CONNECTED', transaction_id: 'DEMO-COMBO-1' },
+    { oid: 'SAMPLE-O2', date: '2026-12-02', amount: 180, months: 2, product: 'Netflix', cid: 'SAMPLE-C2', status: 'CONNECTED', transaction_id: 'DEMO-COMBO-1' },
+    { oid: 'SAMPLE-O3', date: '2026-12-02', amount: 110, months: 2, product: 'Spotify', cid: 'SAMPLE-C2', status: 'CONNECTED', transaction_id: 'DEMO-COMBO-1' },
   ] },
   expenses: { access: 'ok', rows: [
     { id: 1, date: '2026-12-01', amount: 90, category: 'Subscriptions', status: 'Paid', payee: 'Sample provider', family_account_id: 301, fund_account_id: 'sample-fnb', transaction_id: 'DEMO-EXPENSE-1', txn_at: '2026-12-01T11:45:00Z' },
@@ -42,11 +42,11 @@ const demoSources = {
   marketing: { access: 'ok', rows: [] },
   marketingSpend: { access: 'ok', rows: [] },
   products: { access: 'ok', rows: [
-    { id: 'sample-p1', name: 'Netflix', category: 'streaming', is_shared_plan: true, slots_per_account: 5, price_zmw: 150, is_active: true },
-    { id: 'sample-p2', name: 'Spotify', category: 'music', is_shared_plan: true, slots_per_account: 5, price_zmw: 80, is_active: true },
-    { id: 'sample-p3', name: 'Apple Music', category: 'music', is_shared_plan: true, slots_per_account: 5, price_zmw: 70, is_active: true },
-    { id: 'sample-p4', name: 'Prime Video', category: 'streaming', is_shared_plan: true, slots_per_account: 5, price_zmw: null, is_active: true },
-    { id: 'sample-p5', name: 'Super Duolingo', category: 'education', is_shared_plan: true, slots_per_account: 5, price_zmw: null, is_active: true },
+    { id: 'sample-p1', name: 'Netflix', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 100, is_active: true },
+    { id: 'sample-p2', name: 'Spotify', category: 'music', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 55, is_active: true },
+    { id: 'sample-p3', name: 'Apple Music', category: 'music', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 55, is_active: true },
+    { id: 'sample-p4', name: 'Prime Video', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 70, is_active: true },
+    { id: 'sample-p5', name: 'Super Duolingo', category: 'education', is_shared_plan: true, slots_per_account: 5, default_months: 3, price_zmw: 50, is_active: true },
   ] },
   bankAccounts: { access: 'ok', rows: [
     { id: 'sample-mtn', label: 'MTN', bank: 'MTN', currency: 'ZMW', opening_balance: 200 },

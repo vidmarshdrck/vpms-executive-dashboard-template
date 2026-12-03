@@ -100,12 +100,15 @@ test('VE entry forms expose owner search, email and the account flow controls', 
 
 test('family popup marks the selected customer and plan table shows monthly pricing', () => {
   const model = workspaceModel()
+  model.products[0].price = 100
+  model.products[0].months = 2
   const modal = renderToStaticMarkup(createElement(FamilyModal, { account: model.accounts[0], highlightCustomerId: 'C1', onClose: () => {} }))
   assert.match(modal, /ve-highlight-member/)
   assert.match(modal, /Amara Banda/)
   const page = renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY, token: 'preview' }))
   assert.match(page, /Price \/ month/)
-  assert.match(page, /Minimum months/)
+  assert.match(page, /Minimum payment/)
+  assert.match(page, /K 200\.00 · 2 months/)
   assert.match(page, /Price \/ 3 months/)
 })
 

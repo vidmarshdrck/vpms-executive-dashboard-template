@@ -55,6 +55,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS products_activation_bank_transaction_id_key
   ON ve.products (activation_bank_transaction_id)
   WHERE activation_bank_transaction_id IS NOT NULL;
 
+-- Owner-specified monthly prices. The product remains editable after rollout.
+UPDATE ve.products
+SET price_zmw = CASE lower(trim(name))
+    WHEN 'netflix' THEN 100
+    WHEN 'spotify' THEN 55
+    WHEN 'apple music' THEN 55
+    WHEN 'prime video' THEN 70
+    WHEN 'super duolingo' THEN 50
+  END,
+  default_months = CASE WHEN lower(trim(name)) = 'super duolingo' THEN 3 ELSE 2 END
+WHERE lower(trim(name)) IN ('netflix', 'spotify', 'apple music', 'prime video', 'super duolingo');
+
 -- Replace one bank movement, including both legs of a transfer, in one
 -- transaction. SECURITY INVOKER keeps the existing table RLS in force.
 CREATE OR REPLACE FUNCTION public.ve_replace_bank_movement(p_id bigint, p_rows jsonb)

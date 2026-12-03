@@ -410,7 +410,7 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
                   { key: 'category', label: 'Category', cell: (row) => sentenceCase(row.category) },
                   { key: 'slots', label: 'Slots', cell: (row) => row.slots ?? '—' },
                   { key: 'price', className: 'num', label: 'Price / month', cell: (row) => (row.price == null ? 'Not recorded' : formatK(row.price)) },
-                  { key: 'months', className: 'num', label: 'Minimum months', cell: (row) => row.months || 2 },
+                  { key: 'months', className: 'num', label: 'Minimum payment', cell: (row) => row.price == null ? 'Not recorded' : `${formatK(row.price * (row.months || 2))} · ${row.months || 2} months` },
                   { key: 'threeMonths', className: 'num', label: 'Price / 3 months', cell: (row) => row.price == null ? 'Not recorded' : formatK(row.price * 3) },
                   { key: 'status', label: 'Status', cell: (row) => token ? <EditableStatus value={row.active ? 'Active' : 'Disabled'} options={['Active', 'Disabled']} label={`Status for ${row.name}`} onSave={(next) => changePlanStatus(row, next)} /> : <StatusChip value={row.active ? 'Active' : 'Disabled'} /> },
                 ]}
@@ -423,7 +423,7 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
                     <strong>{row.name}</strong>
                     <span className="num">{row.price == null ? 'Not recorded' : `${formatK(row.price)} / month`}</span>
                   </div>
-                  <p className="record-meta">{sentenceCase(row.category)} · {row.slots ?? '—'} slots · minimum {row.months || 2} months · 3 months {row.price == null ? '—' : formatK(row.price * 3)}</p>
+                  <p className="record-meta">{sentenceCase(row.category)} · {row.slots ?? '—'} slots · minimum {row.price == null ? 'Not recorded' : formatK(row.price * (row.months || 2))} for {row.months || 2} months · 3 months {row.price == null ? '—' : formatK(row.price * 3)}</p>
                   {token ? <EditableStatus value={row.active ? 'Active' : 'Disabled'} options={['Active', 'Disabled']} label={`Status for ${row.name}`} onSave={(next) => changePlanStatus(row, next)} /> : <StatusChip value={row.active ? 'Active' : 'Disabled'} />}
                   {token && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingPlan(row)}>Edit plan</button>}
                 </li>
