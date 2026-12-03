@@ -275,10 +275,12 @@ test('payment accounts keep only stored rows and the last four digits', () => {
 test('funds group by month and date inside the selected period', () => {
   const rows = fundMovements(
     [{ id: 'in-1', date: '2026-11-08', title: 'Amara Banda', category: 'Netflix', amount: 120 }],
-    [{ id: 'out-1', date: '2026-10-04', title: 'Airtel', category: 'Airtime', amount: 30 }, { id: 'out-2', date: '2026-11-08', title: 'Netflix', category: 'Netflix', amount: 15 }],
+    [{ id: 'out-1', date: '2026-10-04', title: 'Airtel', category: 'Airtime', amount: 30 }, { id: 'out-2', date: '2026-11-08', title: 'Netflix', category: 'Netflix', amount: 15, months: 3 }],
   )
   const november = fundsInPeriod(rows, { year: 2026, from: 11, to: 11 })
   assert.deepEqual(november.map((row) => row.id), ['in-1', 'out-2'])
+  assert.equal(rows.find((row) => row.id === 'out-2').months, 3)
+  assert.equal(rows.find((row) => row.id === 'out-1').months, undefined)
   const grouped = fundsGrouped(november)
   assert.equal(grouped[0].label, 'November 2026')
   assert.deepEqual(grouped[0].dates[0].rows.map((row) => row.description), ['Amara Banda · Netflix', 'Netflix'])

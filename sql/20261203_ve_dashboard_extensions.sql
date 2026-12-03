@@ -21,7 +21,8 @@ ALTER TABLE public.expenses
   ADD COLUMN IF NOT EXISTS fund_account_id text,
   ADD COLUMN IF NOT EXISTS transaction_id text,
   ADD COLUMN IF NOT EXISTS txn_at timestamptz,
-  ADD COLUMN IF NOT EXISTS slot_no smallint;
+  ADD COLUMN IF NOT EXISTS slot_no smallint,
+  ADD COLUMN IF NOT EXISTS months smallint CHECK (months BETWEEN 1 AND 36);
 
 ALTER TABLE public.family_accounts
   ADD COLUMN IF NOT EXISTS email text,

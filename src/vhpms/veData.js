@@ -12,7 +12,7 @@ export { VE_UPCOMING } from './veUpcoming.js'
 export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5,email,owner_phone,whatsapp_link,activity_status'
 export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,email,products,status,total_spent,due_date,date_joined,whatsapp_link,payment_transaction_id,payment_bank_transaction_id,payment_products'
 export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status,fund_account_id,transaction_id,txn_at,family_account_id,slot_no'
-export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee,fund_account_id,transaction_id,txn_at,slot_no'
+export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee,fund_account_id,transaction_id,txn_at,slot_no,months'
 export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
 export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active,activation_transaction_id,activation_bank_transaction_id'
@@ -313,6 +313,7 @@ function mapExpense(row) {
     txnAt: String(row.txn_at || ''),
     slot: row.slot_no == null ? null : Number(row.slot_no),
     familyAccountId: row.family_account_id == null ? '' : String(row.family_account_id),
+    months: row.months == null || row.months === '' ? null : Number(row.months),
   }
 }
 
@@ -462,7 +463,7 @@ export function fundMovements(income, expenses) {
     rows.push({ id: row.id, cid: row.cid, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0), months: row.months, accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, familyAccountId: row.familyAccountId, slot: row.slot })
   }
   for (const row of expenses || []) {
-    rows.push({ id: row.id, familyAccountId: row.familyAccountId, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0), accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, slot: row.slot })
+    rows.push({ id: row.id, familyAccountId: row.familyAccountId, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0), months: row.months, accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, slot: row.slot })
   }
   return rows.filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date))
 }

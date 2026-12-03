@@ -37,5 +37,14 @@ test('income records the number of months paid without splitting the ledger move
   assert.equal(row.amount, 200)
   assert.equal(row.months_paid, 2)
   assert.equal(row.txn_date, '2026-11-03')
-  assert.throws(() => fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '0' }, accounts), /Months paid/)
+  assert.throws(() => fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '0' }, accounts), /Months covered/)
+})
+
+test('expenses retain a one-month default or a specified period', () => {
+  const input = { direction: 'expense', account_id: 'zmw', amount: 90, occurred_at: '2026-12-01T11:45', reference: 'EXP-1', category: 'Subscriptions' }
+  assert.equal(fundRows(input, accounts)[0].months_paid, 1)
+  const [row] = fundRows({ ...input, months_paid: '3' }, accounts)
+  assert.equal(row.amount, -90)
+  assert.equal(row.months_paid, 3)
+  assert.throws(() => fundRows({ ...input, months_paid: '0' }, accounts), /Months covered/)
 })

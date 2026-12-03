@@ -704,6 +704,7 @@ function Funds({ model, token, onCreated, previewActions }) {
         { key: 'description', label: 'Details', cell: (row) => row.reference || row.description },
         { key: 'source', label: 'Account', cell: (row) => row.accountName || 'Unassigned' },
         { key: 'direction', label: 'Flow', cell: (row) => <span className={`chip ve-flow-${flow(row).toLowerCase()}`}>{flow(row)}</span> },
+        { key: 'months', label: 'Months', className: 'num', cell: (row) => row.months ?? '—' },
         { key: 'family', label: 'Family / slot', cell: (row) => transactionAssociation(row, model.accounts) },
         { key: 'fx', label: 'FX quote', cell: (row) => row.fxRate ? `${formatRate(row.fxRate)} ZMW / USD${row.fxSource ? ` · ${row.fxSource}` : ''}${row.fxQuotedAt ? ` · ${displayDate(row.fxQuotedAt)}` : ''}${row.fxEvidence ? ` · ${row.fxEvidence}` : ''}` : '—' },
         { key: 'amount', label: 'Amount', className: 'num', cell: displayedAmount },
