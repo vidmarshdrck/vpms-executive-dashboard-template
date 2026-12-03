@@ -22,6 +22,15 @@
 
 .vh-app .ve-pages .slide-tabs-bar { display: flex; flex-direction: column; align-items: stretch; }
 .vh-app .ve-pages .slide-tabs-action { align-self: flex-end; margin: 10px 0 12px; }
+.vh-app .ve-pages .ve-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin: 20px 0 18px; }
+.vh-app .ve-pages .ve-page-header h1 { margin: 0; color: #153b66; font-size: clamp(21px, 2.4vw, 27px); line-height: 1.2; letter-spacing: -.025em; }
+.vh-app .ve-pages .ve-page-header p { max-width: 780px; margin: 7px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.vh-app .ve-pages .ve-page-header .btn { flex: none; white-space: nowrap; }
+.vh-app .ve-pages .ve-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vh-app .ve-pages .ve-view-switch { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid #cbd9ea; border-radius: 10px; background: #f4f8fc; }
+.vh-app .ve-pages .ve-view-switch button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #42668d; cursor: pointer; }
+.vh-app .ve-pages .ve-view-switch button[aria-pressed="true"] { background: #1454a8; color: #fff; box-shadow: 0 1px 4px #163d6929; }
+.vh-app .ve-pages .ve-view-switch button:focus-visible { outline: 2px solid #1454a8; outline-offset: 2px; }
 .vh-app .ve-pages .ve-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -67,6 +76,7 @@
 .vh-app .ve-pages .ve-calendar-totals small { color: var(--text-secondary); font-weight: 700; }
 .vh-app .ve-pages .ve-income { color: #177247; font-weight: 700; }
 .vh-app .ve-pages .ve-expense { color: #b43c64; font-weight: 700; }
+.vh-app .ve-pages .ve-expense.is-planned { display: inline-block; border-bottom: 1px dashed currentColor; }
 .vh-app .ve-pages .ve-calendar-cell details { margin-top: 8px; font-size: 11px; }
 .vh-app .ve-pages .ve-calendar-cell summary { cursor: pointer; color: #174d91; font-weight: 650; }
 .vh-app .ve-pages .ve-calendar-cell ul { margin: 7px 0 0; padding-left: 15px; }
@@ -241,6 +251,8 @@
   .vh-app .ve-pages .ve-leader-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
+  .vh-app .ve-pages .ve-page-header { flex-wrap: wrap; gap: 12px; }
+  .vh-app .ve-pages .ve-page-header .btn { margin-left: auto; }
   .vh-app .ve-pages .ve-customer-table { display: none; }
   .vh-app .ve-pages .ve-customer-cards { display: block; }
   .vh-app .ve-pages .month-strip { grid-template-columns: 1fr; }

@@ -4,13 +4,14 @@ import { validReconciliation, validSupplement } from './veEvidence.js'
 import SlideTabs from './SlideTabs.jsx'
 import { PageFooter } from './Donut.jsx'
 import { VeFormat } from './veFormat.js'
-import { ColumnLabel } from './icons.jsx'
+import { ColumnLabel, NavIcon } from './icons.jsx'
 import { categoryLabel, closingBalances, formatMoney, formatRate } from './bankBudget.js'
 import { StandardMarketing, StandardOverview } from './businessPanels.jsx'
 import { glanceFromVe } from './businessSources.js'
 import { useReportingPeriod } from './TimeframePopover.jsx'
 import { monthsInPeriod, periodBounds } from './reportingPeriod.js'
 import { monthLabel } from './fundsMonth.js'
+import { monthlyPaymentAllocations } from './veCalendarAllocations.js'
 import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssociation } from './veDashboardMetrics.js'
 import { AddCustomer, AddFamilyAccount, AddFundTransaction, CategoryBudgets, FundTransactionFields, PlannedPosts } from './VeActionForms.jsx'
 import { toLocalInput } from './veLocalTime.js'
@@ -19,10 +20,10 @@ import { saveProduct, updateCustomerProducts, updateCustomerStatus, updateCustom
 import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, paymentAccounts, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
-function Panel({ title, children, note }) {
+function Panel({ title, children, note, action }) {
   return (
     <section className="card" style={{ marginBottom: 16 }}>
-      <div className="card-head"><h2>{title}</h2></div>
+      {title && <div className="card-head ve-panel-head"><h2>{title}</h2>{action}</div>}
       <div className="card-body">
         {note && <p className="stat-desc">{note}</p>}
         {children}
@@ -377,12 +378,11 @@ function FamilyAccounts({ model, token, onCreated, previewActions }) {
       <WhatsAppDialog row={contact} kind="family" onClose={() => setContact(null)} onSave={async (link, phone) => { if (previewActions) await previewActions.familyWhatsApp(contact.id, link, phone); else await updateFamilyWhatsApp(token, contact.id, link, phone); await onCreated() }} />
       <VeDialog title={editingPlan?.id ? `Edit plan · ${editingPlan.name}` : 'Add plan'} description="Set the product and price. Disable a plan to keep its history while hiding it from new accounts." open={Boolean(editingPlan)} onClose={() => setEditingPlan(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setPlanError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.productSave(values, editingPlan.id); else await saveProduct(token, values, editingPlan.id); await onCreated(); setEditingPlan(null) } catch (cause) { setPlanError(cause.message) } }}><label>Plan name<input name="name" defaultValue={editingPlan?.name || ''} required placeholder="e.g. Prime Video" /></label><label>Category<input name="category" defaultValue={editingPlan?.category || ''} required placeholder="e.g. Streaming" /></label><label>Price · ZMW<input name="price_zmw" type="number" min="0.01" step="0.01" defaultValue={editingPlan?.price ?? ''} placeholder="Optional" /></label><label>Slots per account<input name="slots_per_account" type="number" min="1" max="5" defaultValue={editingPlan?.slots || 5} /></label><label>Sharing<select name="is_shared_plan" defaultValue={editingPlan?.shared === false ? 'false' : 'true'}><option value="true">Shared</option><option value="false">Individual</option></select></label><label>Status<select name="is_active" defaultValue={editingPlan?.active === false ? 'false' : 'true'}><option value="true">Active</option><option value="false">Disabled</option></select></label><div className="ve-action-submit"><button className="btn btn-ghost" type="button" onClick={() => setEditingPlan(null)}>Cancel</button><button className="btn btn-primary" type="submit">Save plan</button></div></form>{planError && <p className="ve-form-error" role="alert">{planError}</p>}</VeDialog>
       {message ? <Message>{message}</Message> : (
-        <Panel title="Family accounts">
+        <Panel>
           <div className="ve-customer-controls">
             <SearchField id="ve-family-search" label="Search family accounts" placeholder="Search owner, plan or member" value={query} onChange={setQuery} />
             <label className="ve-filter"><span className="sr-only">Status</span><select aria-label="Filter family accounts by status" value={activity} onChange={(event) => setActivity(event.target.value)}><option>All</option><option>Active</option><option>Inactive</option></select></label>
           </div>
-          <p className="stat-desc">One row per product under an account owner. Double click a row to edit it; double click a status to change it.</p>
           <AccountTable accounts={rows} empty={query || activity !== 'All' ? 'No family accounts match these filters.' : COPY.familyEmpty} onOpen={setAccount} onEdit={setEditing} onWhatsApp={setContact} token={token} onPaidChange={async (row, next) => { if (previewActions) await previewActions.familyPaid(row.id, next); else await updateFamilyPaid(token, row.id, next); await onCreated() }} onActivityChange={async (row, next) => { if (previewActions) await previewActions.familyActivity(row.id, next); else await updateFamilyActivity(token, row.id, next); await onCreated() }} />
         </Panel>
       )}
@@ -465,9 +465,7 @@ function Customers({ model, token, onCreated, previewActions }) {
       <h2 className="sr-only">Customers</h2>
       {message ? <Message>{message}</Message> : (
         <section className="card" style={{ marginBottom: 16 }}>
-          <div className="card-head"><h2>Customers</h2></div>
           <div className="card-body">
-            <p className="stat-desc">Customers, their products, current family slots, and recorded lifetime value. Double click a status or product to edit it.</p>
             <div className="ve-customer-controls">
               <SearchField id="ve-customer-search" label="Search customers" placeholder="Search for name, phone number or product" value={query} onChange={setQuery} />
               <label className="ve-filter" htmlFor="ve-customer-status"><span className="sr-only">Status</span><select id="ve-customer-status" aria-label="Customer status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="All">All statuses</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
@@ -592,7 +590,7 @@ function CalendarTotals({ rows, expected = 0 }) {
     values[row.direction === 'in' ? 'income' : 'expenses'] += row.amount
     byCurrency.set(currency, values)
   }
-  return <>{expected > 0 && <div className="ve-calendar-totals"><span className="ve-expense">−{formatK(expected)} expected</span></div>}{[...byCurrency].map(([currency, totals]) => <div key={currency} className="ve-calendar-totals">{totals.income > 0 && <span className="ve-income">+{currency === 'USD' ? formatMoney(totals.income, 'USD') : formatK(totals.income)}</span>}{totals.expenses > 0 && <span className="ve-expense">−{currency === 'USD' ? formatMoney(totals.expenses, 'USD') : formatK(totals.expenses)}</span>}</div>)}</>
+  return <>{expected > 0 && <div className="ve-calendar-totals"><span className="ve-expense is-planned" title="Planned subscription cost" aria-label={`Planned subscription cost ${formatK(expected)}`}>−{formatK(expected)}</span></div>}{[...byCurrency].map(([currency, totals]) => <div key={currency} className="ve-calendar-totals">{totals.income > 0 && <span className="ve-income">+{currency === 'USD' ? formatMoney(totals.income, 'USD') : formatK(totals.income)}</span>}{totals.expenses > 0 && <span className="ve-expense">−{currency === 'USD' ? formatMoney(totals.expenses, 'USD') : formatK(totals.expenses)}</span>}</div>)}</>
 }
 
 function Funds({ model, token, onCreated, previewActions }) {
@@ -608,10 +606,11 @@ function Funds({ model, token, onCreated, previewActions }) {
   const expensesReadable = model.access.expenses === 'ok' || model.access.expenses === 'empty'
   const bankReadable = model.access.bankTransactions === 'ok' || model.access.bankTransactions === 'empty'
   const bankAccounts = new Map(model.bankAccounts.map((account) => [account.id, account]))
-  const bankMovements = bankReadable ? model.bankTransactions.map((row) => ({ id: `bank-${row.id}`, bankId: row.id, date: row.date, description: row.description || row.reference || 'Bank transaction', direction: row.amount >= 0 ? 'in' : 'out', amount: Math.abs(row.amount), currency: bankAccounts.get(row.accountId)?.currency || 'ZMW', accountId: row.accountId, accountName: bankAccounts.get(row.accountId)?.label || 'Unknown account', txnAt: row.txnAt, source: 'Bank', category: row.category, reference: row.reference, familyAccountId: row.familyAccountId, slot: row.slot, fxRate: row.fxRate, fxSource: row.fxSource, fxEvidence: row.fxEvidence, fxQuotedAt: row.fxQuotedAt, transferGroup: row.transferGroup })) : []
+  const bankMovements = bankReadable ? model.bankTransactions.map((row) => ({ id: `bank-${row.id}`, bankId: row.id, date: row.date, description: row.description || row.reference || 'Bank transaction', direction: row.amount >= 0 ? 'in' : 'out', amount: Math.abs(row.amount), months: row.monthsPaid, currency: bankAccounts.get(row.accountId)?.currency || 'ZMW', accountId: row.accountId, accountName: bankAccounts.get(row.accountId)?.label || 'Unknown account', txnAt: row.txnAt, source: 'Bank', category: row.category, reference: row.reference, familyAccountId: row.familyAccountId, slot: row.slot, fxRate: row.fxRate, fxSource: row.fxSource, fxEvidence: row.fxEvidence, fxQuotedAt: row.fxQuotedAt, transferGroup: row.transferGroup })) : []
   const movements = [...fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : []).map((row) => ({ ...row, source: row.direction === 'in' ? 'Order' : 'Expense', accountName: bankAccounts.get(row.accountId)?.label || 'Unassigned' })), ...bankMovements]
   const groups = fundsGrouped(fundsInPeriod(movements, period))
-  const calendarMonths = monthsInPeriod(period).map((key) => groups.find((group) => group.month === key) || { month: key, label: monthLabel(key), dates: [] })
+  const calendarGroups = fundsGrouped(fundsInPeriod(monthlyPaymentAllocations(movements), period))
+  const calendarMonths = monthsInPeriod(period).map((key) => calendarGroups.find((group) => group.month === key) || { month: key, label: monthLabel(key), dates: [] })
   const productPrices = new Map(model.products.map((item) => [item.name.toLowerCase(), item.price]))
   for (const line of model.budget?.lines || []) if (!productPrices.has(String(line.plan).toLowerCase()) || productPrices.get(String(line.plan).toLowerCase()) == null) productPrices.set(String(line.plan).toLowerCase(), line.unitZmw)
   const expectedByDay = new Map()
@@ -620,20 +619,23 @@ function Funds({ model, token, onCreated, previewActions }) {
     if (account.dueDate && price != null) expectedByDay.set(account.dueDate, (expectedByDay.get(account.dueDate) || 0) + price)
   }
   const allRows = groups.flatMap((month) => month.dates.flatMap((day) => day.rows))
+  const calendarRowCount = calendarGroups.reduce((sum, month) => sum + month.dates.reduce((count, day) => count + day.rows.length, 0), 0)
+  const calendarBounds = periodBounds(period)
+  const calendarHasPlanned = [...expectedByDay.keys()].some((date) => date >= calendarBounds.start && date <= calendarBounds.end)
   const categories = [...new Set(allRows.map((row) => row.category).filter(Boolean))].sort()
   const visibleRows = allRows.filter((row) => (!category || row.category === category) && [row.description, row.source, row.category, row.reference, transactionAssociation(row, model.accounts)].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const flow = (row) => row.transferGroup || /transfer/i.test(row.category || '') ? 'Transfer' : row.direction === 'in' ? 'Income' : 'Expense'
   const displayedAmount = (row) => { const signed = (row.direction === 'in' ? 1 : -1) * row.amount; return row.currency === 'USD' && row.fxRate ? formatK(signed * row.fxRate) : row.currency === 'USD' ? formatMoney(signed, 'USD') : formatK(signed) }
+  const viewSwitch = <div className="ve-view-switch" role="group" aria-label="Transaction view">{['Table', 'Calendar'].map((option) => <button key={option} type="button" aria-label={`${option} view`} title={`${option} view`} aria-pressed={view === option} onClick={() => setView(option)}><NavIcon name={option === 'Table' ? 'table' : 'calendar'} /></button>)}</div>
+  const openCalendarRow = (row) => { setSelectedDay(null); setSelectedTxn(row.sourceTransactionId ? movements.find((item) => item.id === row.sourceTransactionId) || row : row) }
   return (
     <>
       <h2 className="sr-only">Funds</h2>
       {!ordersReadable && <Message>{accessMessage(model.access.orders, '', COPY.ordersBlocked)}</Message>}
       {!expensesReadable && <Message>{accessMessage(model.access.expenses, '', COPY.expensesBlocked)}</Message>}
       {!bankReadable && <Message>{accessMessage(model.access.bankTransactions, '', COPY.bankTxnsBlocked)}</Message>}
-      <div className="ve-toolbar" role="group" aria-label="Funds view">
-        {['Table', 'Calendar'].map((option) => <button key={option} type="button" className={`btn ${view === option ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={view === option} onClick={() => setView(option)}>{option}</button>)}
-      </div>
-      {view === 'Table' && allRows.length ? <Panel title="Transactions" note="Click a row to edit its amount, account, transaction ID, category, date, family and slot."><div className="ve-customer-controls"><SearchField id="ve-funds-search" label="Search transactions" placeholder="Search details, family or reference" value={query} onChange={setQuery} /><label className="ve-filter"><span className="sr-only">Category</span><select aria-label="Filter transactions by category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label></div><DataTable rows={visibleRows} empty="No transactions match these filters." onRow={(row) => { setSelectedTxn(row); setEditError('') }} columns={[
+      <Panel title="Transactions" action={viewSwitch} note={view === 'Table' ? 'Click a row to edit its amount, account, transaction ID, category, date, family and slot.' : null}>
+      {view === 'Table' && allRows.length ? <><div className="ve-customer-controls"><SearchField id="ve-funds-search" label="Search transactions" placeholder="Search details, family or reference" value={query} onChange={setQuery} /><label className="ve-filter"><span className="sr-only">Category</span><select aria-label="Filter transactions by category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label></div><DataTable rows={visibleRows} empty="No transactions match these filters." onRow={(row) => { setSelectedTxn(row); setEditError('') }} columns={[
         { key: 'date', label: 'Date', cell: (row) => paymentDate(row.date) },
         { key: 'description', label: 'Details', cell: (row) => row.reference || row.description },
         { key: 'source', label: 'Account', cell: (row) => row.accountName || 'Unassigned' },
@@ -641,19 +643,26 @@ function Funds({ model, token, onCreated, previewActions }) {
         { key: 'family', label: 'Family / slot', cell: (row) => transactionAssociation(row, model.accounts) },
         { key: 'fx', label: 'FX quote', cell: (row) => row.fxRate ? `${formatRate(row.fxRate)} ZMW / USD${row.fxSource ? ` · ${row.fxSource}` : ''}${row.fxQuotedAt ? ` · ${displayDate(row.fxQuotedAt)}` : ''}${row.fxEvidence ? ` · ${row.fxEvidence}` : ''}` : '—' },
         { key: 'amount', label: 'Amount', className: 'num', cell: displayedAmount },
-      ]} /></Panel> : view === 'Table' ? <Message>{COPY.fundsPeriodEmpty}</Message> : null}
-      {view === 'Calendar' && !allRows.length && <Message>{COPY.fundsPeriodEmpty}</Message>}
+      ]} /></> : view === 'Table' ? <Message>{COPY.fundsPeriodEmpty}</Message> : null}
+      {view === 'Calendar' && !calendarRowCount && !calendarHasPlanned && <Message>{COPY.fundsPeriodEmpty}</Message>}
       {view === 'Calendar' ? calendarMonths.map((month) => (
         <section key={month.month} className="ve-month ve-calendar" aria-label={month.label}>
           <h3>{month.label}</h3>
           <div className="ve-calendar-scroll"><div className="ve-calendar-grid">
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => <strong key={name} className="ve-calendar-weekday">{name}</strong>)}
-            {calendarCells(month).map((day, index) => day ? <button type="button" key={day.date} className={`ve-calendar-cell${day.rows.length ? ' has-movements' : ''}`} onClick={() => setSelectedDay(day)} aria-label={`${paymentDate(day.date)}: view transactions`}><span className="ve-calendar-date">{day.day}</span><CalendarTotals rows={day.rows} expected={expectedByDay.get(day.date) || 0} /></button> : <div key={`blank-${index}`} className="ve-calendar-cell is-empty" aria-hidden="true" />)}
+            {calendarCells(month).map((day, index) => day ? <button type="button" key={day.date} className={`ve-calendar-cell${day.rows.length ? ' has-movements' : ''}`} onClick={() => setSelectedDay({ ...day, planned: expectedByDay.get(day.date) || 0 })} aria-label={`${paymentDate(day.date)}: view transactions`}><span className="ve-calendar-date">{day.day}</span><CalendarTotals rows={day.rows} expected={expectedByDay.get(day.date) || 0} /></button> : <div key={`blank-${index}`} className="ve-calendar-cell is-empty" aria-hidden="true" />)}
           </div></div>
         </section>
       )) : null}
-      <VeDialog title={selectedDay ? paymentDate(selectedDay.date) : 'Day transactions'} description="Income, expenses, and transfers recorded for this date." open={Boolean(selectedDay)} onClose={() => setSelectedDay(null)}><ul className="ve-entry-list">{selectedDay?.rows.length ? selectedDay.rows.map((row) => <li key={row.id}><strong>{row.reference || row.description}</strong><span className={`chip ve-flow-${flow(row).toLowerCase()}`}>{flow(row)}</span><span>{displayedAmount(row)} · {transactionAssociation(row, model.accounts)}</span><button className="btn btn-ghost btn-sm" onClick={() => { setSelectedDay(null); setSelectedTxn(row) }}>Edit</button></li>) : <li>No transactions recorded for this date.</li>}</ul></VeDialog>
-      <VeDialog title={`Edit ${selectedTxn?.source === 'Bank' ? 'fund transaction' : selectedTxn?.source?.toLowerCase() || 'transaction'}`} description="Update the posted time, amount, account, category, family and slot. Transfer legs are saved together; order and expense records keep their original flow." open={Boolean(selectedTxn)} onClose={() => setSelectedTxn(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setSavingEdit(true); setEditError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (selectedTxn.bankId) { if (previewActions) await previewActions.fundDetails(selectedTxn.bankId, values, model.bankAccounts); else await updateFundTransaction(token, selectedTxn.bankId, values, model.bankAccounts) } else { const id = selectedTxn.id.replace(/^(order|expense)-/, ''); if (previewActions) await previewActions.sourceDetails(selectedTxn.source, id, values, model.bankAccounts); else await updateSourceTransaction(token, selectedTxn.source, id, values, model.bankAccounts) } await onCreated(); setSelectedTxn(null) } catch (cause) { setEditError(cause.message) } finally { setSavingEdit(false) } }}><FundTransactionFields key={selectedTxn?.id || 'empty'} model={model} lockedDirection={selectedTxn?.source !== 'Bank'} initial={selectedTxn ? (() => { const transfer = selectedTxn.transferGroup ? bankMovements.filter((row) => row.transferGroup === selectedTxn.transferGroup) : []; const debit = transfer.find((row) => row.direction === 'out') || selectedTxn; const credit = transfer.find((row) => row.direction === 'in'); return { direction: transfer.length ? 'transfer' : selectedTxn.direction === 'in' ? 'income' : 'expense', accountId: debit.accountId, toAccountId: credit?.accountId || '', amount: debit.amount, occurredAt: toLocalInput(selectedTxn.txnAt || `${selectedTxn.date}T12:00`), reference: selectedTxn.reference || selectedTxn.description, category: selectedTxn.category, familyAccountId: selectedTxn.familyAccountId, slot: selectedTxn.slot, fxRate: selectedTxn.fxRate, fxQuotedAt: selectedTxn.fxQuotedAt, fxEvidence: selectedTxn.fxEvidence } })() : {}} /><div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={() => setSelectedTxn(null)}>Cancel</button><button className="btn btn-primary" type="submit" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save changes'}</button></div></form>{editError && <p className="ve-form-error" role="alert">{editError}</p>}</VeDialog>
+      </Panel>
+      <VeDialog title={selectedDay ? paymentDate(selectedDay.date) : 'Day transactions'} description="Recorded movements and monthly allocations for this date." open={Boolean(selectedDay)} onClose={() => setSelectedDay(null)}>
+        <ul className="ve-entry-list">
+          {selectedDay?.planned > 0 && <li><strong>Planned subscription cost</strong><span className="ve-expense">−{formatK(selectedDay.planned)}</span></li>}
+          {selectedDay?.rows?.map((row) => <li key={row.id}><strong>{row.reference || row.description}</strong>{row.allocationLabel && <span>{row.allocationLabel}</span>}<span className={`chip ve-flow-${flow(row).toLowerCase()}`}>{flow(row)}</span><span>{displayedAmount(row)} · {transactionAssociation(row, model.accounts)}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => openCalendarRow(row)}>Edit original transaction</button></li>)}
+          {!selectedDay?.planned && !selectedDay?.rows?.length && <li>No transactions recorded for this date.</li>}
+        </ul>
+      </VeDialog>
+      <VeDialog title={`Edit ${selectedTxn?.source === 'Bank' ? 'fund transaction' : selectedTxn?.source?.toLowerCase() || 'transaction'}`} description="Update the posted time, amount, account, category, family and slot. Transfer legs are saved together; order and expense records keep their original flow." open={Boolean(selectedTxn)} onClose={() => setSelectedTxn(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setSavingEdit(true); setEditError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (selectedTxn.bankId) { if (previewActions) await previewActions.fundDetails(selectedTxn.bankId, values, model.bankAccounts); else await updateFundTransaction(token, selectedTxn.bankId, values, model.bankAccounts) } else { const id = selectedTxn.id.replace(/^(order|expense)-/, ''); if (previewActions) await previewActions.sourceDetails(selectedTxn.source, id, values, model.bankAccounts); else await updateSourceTransaction(token, selectedTxn.source, id, values, model.bankAccounts) } await onCreated(); setSelectedTxn(null) } catch (cause) { setEditError(cause.message) } finally { setSavingEdit(false) } }}><FundTransactionFields key={selectedTxn?.id || 'empty'} model={model} lockedDirection={selectedTxn?.source !== 'Bank'} initial={selectedTxn ? (() => { const transfer = selectedTxn.transferGroup ? bankMovements.filter((row) => row.transferGroup === selectedTxn.transferGroup) : []; const debit = transfer.find((row) => row.direction === 'out') || selectedTxn; const credit = transfer.find((row) => row.direction === 'in'); return { direction: transfer.length ? 'transfer' : selectedTxn.direction === 'in' ? 'income' : 'expense', accountId: debit.accountId, toAccountId: credit?.accountId || '', amount: debit.amount, monthsPaid: selectedTxn.months, occurredAt: toLocalInput(selectedTxn.txnAt || `${selectedTxn.date}T12:00`), reference: selectedTxn.reference || selectedTxn.description, category: selectedTxn.category, familyAccountId: selectedTxn.familyAccountId, slot: selectedTxn.slot, fxRate: selectedTxn.fxRate, fxQuotedAt: selectedTxn.fxQuotedAt, fxEvidence: selectedTxn.fxEvidence } })() : {}} /><div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={() => setSelectedTxn(null)}>Cancel</button><button className="btn btn-primary" type="submit" disabled={savingEdit}>{savingEdit ? 'Saving…' : 'Save changes'}</button></div></form>{editError && <p className="ve-form-error" role="alert">{editError}</p>}</VeDialog>
     </>
   )
 }
@@ -747,21 +756,36 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
   return <VeFormat><VePages view={view} token={token} onCreated={refresh} previewActions={previewActions} /></VeFormat>
 }
 
+const VE_PAGE_HEADINGS = [
+  ['Overview', 'A snapshot of VE accounts, customers, cash and performance for the selected period.'],
+  ['Customers', 'See customer products, family slots and lifetime value. Open a product or status to update it.'],
+  ['Family accounts', 'Each row is one product under an owner. The three digit family ID stays with the owner across products; due dates, slots and payment status belong to each product. Open a row to edit the owner or account.'],
+  ['Funds', 'Review transactions or switch to the calendar for daily totals and monthly payment allocations.'],
+  ['Fund accounts', 'Compare account activity, income, expenses and cash within each currency.'],
+  ['Budgets', 'Compare category budgets with recorded spending.'],
+  ['Marketing', 'Review campaigns and schedule posts for VE.'],
+]
+
+function VePageHeader({ title, description, action, onAction }) {
+  return <header className="ve-page-header"><div><h1>{title}</h1><p>{description}</p></div>{action && <button type="button" className="btn btn-primary" onClick={onAction}>{action}</button>}</header>
+}
+
 function VePages({ view, token, onCreated, previewActions }) {
   const [tab, setTab] = useState(0)
   const [addOpen, setAddOpen] = useState(false)
   const actions = { 1: 'Add customer', 2: 'Add family account', 3: 'Add transaction', 4: 'Add fund account', 5: 'Add budget', 6: 'Add planned post' }
   const closeAdd = () => setAddOpen(false)
+  const heading = (index) => <VePageHeader title={VE_PAGE_HEADINGS[index][0]} description={VE_PAGE_HEADINGS[index][1]} action={token ? actions[index] : null} onAction={() => setAddOpen(true)} />
   return (
     <div className="wrap biz ve-pages">
-      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { setTab(next); closeAdd() }} action={token && actions[tab] ? <button type="button" className="btn btn-primary" onClick={() => setAddOpen((value) => !value)}>{addOpen ? 'Cancel' : actions[tab]}</button> : null}>
-        <div><Overview model={view} /></div>
-        <div><AddCustomer token={token} model={view} onCreated={onCreated} open={tab === 1 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Customers model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
-        <div><AddFamilyAccount token={token} model={view} onCreated={onCreated} open={tab === 2 && addOpen} onClose={closeAdd} previewActions={previewActions} /><FamilyAccounts model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
-        <div><AddFundTransaction token={token} model={view} onCreated={onCreated} open={tab === 3 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Funds model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
-        <div><Accounts model={view} token={token} onCreated={onCreated} open={tab === 4 && addOpen} onClose={closeAdd} previewActions={previewActions} /></div>
-        <div><CategoryBudgets token={token} model={view} onCreated={onCreated} open={tab === 5 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Budget model={view} /></div>
-        <div><PlannedPosts token={token} model={view} onCreated={onCreated} open={tab === 6 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Marketing model={view} /></div>
+      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { setTab(next); closeAdd() }}>
+        <div>{heading(0)}<Overview model={view} /></div>
+        <div>{heading(1)}<AddCustomer token={token} model={view} onCreated={onCreated} open={tab === 1 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Customers model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
+        <div>{heading(2)}<AddFamilyAccount token={token} model={view} onCreated={onCreated} open={tab === 2 && addOpen} onClose={closeAdd} previewActions={previewActions} /><FamilyAccounts model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
+        <div>{heading(3)}<AddFundTransaction token={token} model={view} onCreated={onCreated} open={tab === 3 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Funds model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
+        <div>{heading(4)}<Accounts model={view} token={token} onCreated={onCreated} open={tab === 4 && addOpen} onClose={closeAdd} previewActions={previewActions} /></div>
+        <div>{heading(5)}<CategoryBudgets token={token} model={view} onCreated={onCreated} open={tab === 5 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Budget model={view} /></div>
+        <div>{heading(6)}<PlannedPosts token={token} model={view} onCreated={onCreated} open={tab === 6 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Marketing model={view} /></div>
       </SlideTabs>
       <PageFooter />
     </div>

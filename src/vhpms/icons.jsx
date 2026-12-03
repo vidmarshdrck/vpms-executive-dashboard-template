@@ -1,7 +1,7 @@
 import {
   Activity, BarChart3, Briefcase, Building2, Calculator, Calendar, ClipboardList, Clapperboard, Cpu, ExternalLink, Eye, EyeOff, Hexagon,
   House, Inbox, Landmark, Layers, LayoutDashboard, Mail, Megaphone, MessageCircle, Package, PieChart,
-  Receipt, Search, Shield, Shirt, Smartphone, Target, Truck, Upload, UserRound, Users, Wallet, X,
+  Receipt, Search, Shield, Shirt, Smartphone, Table2, Target, Truck, Upload, UserRound, Users, Wallet, X,
 } from 'lucide-react'
 
 const ICONS = {
@@ -13,6 +13,7 @@ const ICONS = {
   users: Users,
   user: UserRound,
   calendar: Calendar,
+  table: Table2,
   package: Package,
   mail: Mail,
   layers: Layers,

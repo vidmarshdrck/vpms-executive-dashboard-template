@@ -31,3 +31,11 @@ test('a recorded balance includes later ledger rows without their own balance sn
   assert.equal(accountClosingBalance(account, transactions, '2026-12-01'), 110)
   assert.equal(accountClosingBalance(account, transactions, '2026-12-03'), 85)
 })
+
+test('income records the number of months paid without splitting the ledger movement', () => {
+  const [row] = fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '2' }, accounts)
+  assert.equal(row.amount, 200)
+  assert.equal(row.months_paid, 2)
+  assert.equal(row.txn_date, '2026-11-03')
+  assert.throws(() => fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '0' }, accounts), /Months paid/)
+})

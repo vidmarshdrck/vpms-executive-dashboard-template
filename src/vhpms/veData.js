@@ -16,7 +16,7 @@ export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_use
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
 export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active'
 export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,reported_balance,cards,created_at'
-export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,fx_quoted_at,fx_source,fx_evidence,transfer_group'
+export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
 export const AGENT_COLUMNS = 'aaid,name,phone,email'
 
 export const COPY = {
@@ -378,6 +378,7 @@ function mapBankTransaction(row) {
     familyAccountId: row.family_account_id == null ? '' : String(row.family_account_id),
     slot: row.slot_no == null ? null : Number(row.slot_no),
     fxQuotedAt: String(row.fx_quoted_at || ''),
+    monthsPaid: row.months_paid == null ? null : Number(row.months_paid),
     fxSource: String(row.fx_source || ''),
     fxEvidence: String(row.fx_evidence || ''),
     transferGroup: String(row.transfer_group || ''),
@@ -452,7 +453,7 @@ export function movementDescription(title, category) {
 export function fundMovements(income, expenses) {
   const rows = []
   for (const row of income || []) {
-    rows.push({ id: row.id, cid: row.cid, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0), accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, familyAccountId: row.familyAccountId, slot: row.slot })
+    rows.push({ id: row.id, cid: row.cid, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0), months: row.months, accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, familyAccountId: row.familyAccountId, slot: row.slot })
   }
   for (const row of expenses || []) {
     rows.push({ id: row.id, familyAccountId: row.familyAccountId, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0), accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, slot: row.slot })

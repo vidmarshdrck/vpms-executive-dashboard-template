@@ -52,7 +52,9 @@ export function fundRows(input, accounts) {
   const direction = required(input.direction, 'Flow')
   if (direction !== 'transfer') {
     if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
-    return [{ ...base, account_id: account.id, amount: direction === 'income' ? amount : -amount, category: required(input.category, 'Category') }]
+    const months = direction === 'income' ? Number(input.months_paid || 1) : null
+    if (direction === 'income' && (!Number.isInteger(months) || months < 1 || months > 36)) throw new Error('Months paid must be from 1 to 36.')
+    return [{ ...base, account_id: account.id, amount: direction === 'income' ? amount : -amount, category: required(input.category, 'Category'), months_paid: months }]
   }
   const destination = (accounts || []).find((row) => String(row.id) === String(input.to_account_id))
   if (!destination || String(destination.id) === String(account.id)) throw new Error('Choose a different destination account.')
@@ -144,7 +146,7 @@ export async function updateSourceTransaction(token, source, id, input, accounts
     fund_account_id: row.account_id, transaction_id: row.reference,
     family_account_id: row.family_account_id, slot_no: row.slot_no,
   }
-  if (source === 'Order') return updateOne(token, 'orders', 'oid', id, { ...common, product: row.category }, env)
+  if (source === 'Order') return updateOne(token, 'orders', 'oid', id, { ...common, product: row.category, months: row.months_paid }, env)
   return updateOne(token, 'expenses', 'id', id, { ...common, category: row.category }, env)
 }
 

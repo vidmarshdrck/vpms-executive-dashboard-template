@@ -62,6 +62,25 @@ function renderWorkspace(model) {
   return renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY }))
 }
 
+test('VE page headings place actions beside descriptions and Funds uses icon view controls', () => {
+  const html = renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model: workspaceModel(), today: TODAY, token: 'preview' }))
+  assert.match(html, /<header class="ve-page-header"><div><h1>Customers<\/h1>[\s\S]*?Add customer<\/button><\/header>/)
+  assert.match(html, /<header class="ve-page-header"><div><h1>Family accounts<\/h1>[\s\S]*?Add family account<\/button><\/header>/)
+  assert.match(html, /aria-label="Table view"[^>]*><svg/)
+  assert.match(html, /aria-label="Calendar view"[^>]*><svg/)
+  assert.doesNotMatch(html, />Table<\/button>|>Calendar<\/button>|K [\d,.]+ expected/)
+})
+
+test('calendar allocates a multi-month order without changing its recorded amount', () => {
+  const model = workspaceModel()
+  model.income[0].months = 2
+  const html = renderWorkspace(model)
+  assert.match(html, /\+K 260\.00/)
+  assert.match(html, /\+K 60\.00/)
+  assert.equal(model.income[0].amount, 120)
+  assert.match(html, /aria-label="8 Dec 2026: view transactions"/)
+})
+
 test('VE entry forms expose owner search, email and the account flow controls', () => {
   const model = workspaceModel()
   const props = { token: 'preview', model, onCreated: () => {}, open: true, onClose: () => {}, previewActions: {} }

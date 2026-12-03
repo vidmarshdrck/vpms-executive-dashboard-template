@@ -32,6 +32,7 @@ ALTER TABLE public.ve_bank_accounts
 
 ALTER TABLE public.ve_bank_transactions
   ADD COLUMN IF NOT EXISTS txn_at timestamptz,
+  ADD COLUMN IF NOT EXISTS months_paid smallint CHECK (months_paid BETWEEN 1 AND 36),
   ADD COLUMN IF NOT EXISTS family_account_id text,
   ADD COLUMN IF NOT EXISTS slot_no smallint,
   ADD COLUMN IF NOT EXISTS fx_quoted_at timestamptz,
@@ -74,6 +75,7 @@ BEGIN
     category = first_row ->> 'category',
     family_account_id = first_row ->> 'family_account_id',
     slot_no = (first_row ->> 'slot_no')::smallint,
+    months_paid = (first_row ->> 'months_paid')::smallint,
     transfer_group = (first_row ->> 'transfer_group')::uuid,
     orig_amount_usd = (first_row ->> 'orig_amount_usd')::numeric,
     fx_rate = (first_row ->> 'fx_rate')::numeric,
@@ -88,8 +90,8 @@ BEGIN
       IF NOT FOUND THEN RAISE EXCEPTION 'Transfer partner could not be removed'; END IF;
     END IF;
   ELSIF sibling_id IS NULL THEN
-    INSERT INTO public.ve_bank_transactions (account_id, txn_date, txn_at, amount, description, reference, category, family_account_id, slot_no, transfer_group, orig_amount_usd, fx_rate, fx_quoted_at, fx_source, fx_evidence)
-    VALUES ((second_row ->> 'account_id'), (second_row ->> 'txn_date')::date, (second_row ->> 'txn_at')::timestamptz, (second_row ->> 'amount')::numeric, second_row ->> 'description', second_row ->> 'reference', second_row ->> 'category', second_row ->> 'family_account_id', (second_row ->> 'slot_no')::smallint, (second_row ->> 'transfer_group')::uuid, (second_row ->> 'orig_amount_usd')::numeric, (second_row ->> 'fx_rate')::numeric, (second_row ->> 'fx_quoted_at')::timestamptz, second_row ->> 'fx_source', second_row ->> 'fx_evidence');
+    INSERT INTO public.ve_bank_transactions (account_id, txn_date, txn_at, amount, description, reference, category, family_account_id, slot_no, months_paid, transfer_group, orig_amount_usd, fx_rate, fx_quoted_at, fx_source, fx_evidence)
+    VALUES ((second_row ->> 'account_id'), (second_row ->> 'txn_date')::date, (second_row ->> 'txn_at')::timestamptz, (second_row ->> 'amount')::numeric, second_row ->> 'description', second_row ->> 'reference', second_row ->> 'category', second_row ->> 'family_account_id', (second_row ->> 'slot_no')::smallint, (second_row ->> 'months_paid')::smallint, (second_row ->> 'transfer_group')::uuid, (second_row ->> 'orig_amount_usd')::numeric, (second_row ->> 'fx_rate')::numeric, (second_row ->> 'fx_quoted_at')::timestamptz, second_row ->> 'fx_source', second_row ->> 'fx_evidence');
   ELSE
     UPDATE public.ve_bank_transactions SET
       account_id = (second_row ->> 'account_id'), txn_date = (second_row ->> 'txn_date')::date,
@@ -97,6 +99,7 @@ BEGIN
       description = second_row ->> 'description', reference = second_row ->> 'reference',
       category = second_row ->> 'category', family_account_id = second_row ->> 'family_account_id',
       slot_no = (second_row ->> 'slot_no')::smallint,
+      months_paid = (second_row ->> 'months_paid')::smallint,
       transfer_group = (second_row ->> 'transfer_group')::uuid,
       orig_amount_usd = (second_row ->> 'orig_amount_usd')::numeric,
       fx_rate = (second_row ->> 'fx_rate')::numeric,
