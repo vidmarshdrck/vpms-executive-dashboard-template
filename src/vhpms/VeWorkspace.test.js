@@ -68,17 +68,20 @@ test('VE page headings place actions beside descriptions and Funds uses icon vie
   assert.match(html, /<header class="ve-page-header"><div><h1>Family accounts<\/h1>[\s\S]*?Add family account<\/button><\/header>/)
   assert.match(html, /aria-label="Table view"[^>]*><svg/)
   assert.match(html, /aria-label="Calendar view"[^>]*><svg/)
+  assert.match(html, /aria-label="Table view"[^>]*aria-pressed="true"/)
+  assert.match(html, /aria-label="Calendar view"[^>]*aria-pressed="false"/)
   assert.doesNotMatch(html, />Table<\/button>|>Calendar<\/button>|K [\d,.]+ expected/)
 })
 
-test('calendar allocates a multi-month order without changing its recorded amount', () => {
+test('funds opens in table view and shows the original multi-month payment', () => {
   const model = workspaceModel()
   model.income[0].months = 2
   const html = renderWorkspace(model)
-  assert.match(html, /\+K 260\.00/)
-  assert.match(html, /\+K 60\.00/)
+  assert.match(html, /<th class="num">Months<\/th>/)
+  assert.match(html, /<td class="num">2<\/td>/)
+  assert.match(html, /K 120\.00/)
   assert.equal(model.income[0].amount, 120)
-  assert.match(html, /aria-label="8 Dec 2026: view transactions"/)
+  assert.doesNotMatch(html, /ve-calendar-grid/)
 })
 
 test('VE entry forms expose owner search, email and the account flow controls', () => {
@@ -229,9 +232,9 @@ test('the VE pages render mapped records', () => {
   assert.match(html, /WhatsApp<\/button>/)
   assert.doesNotMatch(html, /disabled="">WhatsApp/)
   assert.doesNotMatch(html, />Password</)
-  assert.match(html, /November 2026/)
+  assert.match(html, /NF1/)
   assert.match(html, /Amara Banda/)
-  assert.match(html, /ve-calendar-grid/)
+  assert.match(html, /<th class="num">Months<\/th>/)
   assert.match(html, new RegExp(`${'\u2212'}K 30\\.00`))
   assert.doesNotMatch(html, /class="ve-dir"/)
   assert.doesNotMatch(html, /Expense overview|Income flow|Funds calendar|Account analysis|Weekly expense budget/)
@@ -240,7 +243,7 @@ test('the VE pages render mapped records', () => {
   assert.match(html, /···· 1583/)
   assert.match(html, /K 288\.95/)
   assert.doesNotMatch(html, /No USD account was returned|No ZMW account was returned/)
-  assert.doesNotMatch(html, /aria-label="Search transactions"/)
+  assert.match(html, /aria-label="Search transactions"/)
   assert.doesNotMatch(html, /The tiles are the totals|Where this comes from|Active means the due date/)
   assert.match(html, /No subscriptions due this week/)
   assert.match(html, /December renewals/)
@@ -315,10 +318,10 @@ test('funds follow the header reporting period and a filled search can be cleare
     if (previous === undefined) delete globalThis.localStorage
     else globalThis.localStorage = previous
   }
-  assert.match(november, /November 2026/)
-  assert.match(november, /ve-calendar-grid/)
+  assert.match(november, /NF1/)
+  assert.match(november, /<th class="num">Months<\/th>/)
   assert.match(september, /No transactions in this period/)
-  assert.doesNotMatch(september, /November 2026/)
+  assert.doesNotMatch(september, /NF1/)
   assert.doesNotMatch(september, /\+K 120\.00/)
   const filled = renderToStaticMarkup(createElement(SearchField, { id: 've-customer-search', label: 'Search customers', value: 'Amara', onChange: () => {} }))
   assert.match(filled, /class="ve-search-clear"(?! hidden)/)

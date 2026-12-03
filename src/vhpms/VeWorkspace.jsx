@@ -658,7 +658,7 @@ function CalendarTotals({ rows, expected = 0 }) {
 }
 
 function Funds({ model, token, onCreated, previewActions }) {
-  const [view, setView] = useState('Calendar')
+  const [view, setView] = useState('Table')
   const [selectedTxn, setSelectedTxn] = useState(null)
   const [selectedDay, setSelectedDay] = useState(null)
   const [query, setQuery] = useState('')
