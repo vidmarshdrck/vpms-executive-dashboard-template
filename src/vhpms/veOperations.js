@@ -75,8 +75,8 @@ export function fundRows(input, accounts) {
 
 export async function addCustomer(token, input, env) {
   return insert(clientFor(token, env), 'customers', {
-    cid: crypto.randomUUID(), name: required(input.name, 'Name'), phone: String(input.phone || '').trim() || null,
-    products: input.product ? [String(input.product)] : [], status: String(input.status || 'CONNECTED'),
+    cid: crypto.randomUUID(), name: required(input.name, 'Name'), nickname: String(input.nickname || '').trim() || null, phone: String(input.phone || '').trim() || null,
+    products: Array.isArray(input.products) ? input.products : input.product ? [String(input.product)] : [], status: String(input.status || 'CONNECTED'),
     due_date: input.due_date || null,
   })
 }
@@ -84,10 +84,33 @@ export async function addCustomer(token, input, env) {
 export async function addFamilyAccount(token, input, env) {
   const slots = Number(input.slots_total)
   if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be a whole number from 1 to 5.')
-  return insert(clientFor(token, env), 'family_accounts', {
-    aaid: required(input.aaid, 'Account owner'), product: required(input.product, 'Product'), due_date: input.due_date || null,
+  const client = clientFor(token, env)
+  let ownerId = String(input.aaid || '').trim()
+  if (!ownerId) {
+    const result = await client.from('account_agents').select('aaid')
+    if (result.error) throw new Error(`Could not reserve a family owner ID: ${result.error.message}`)
+    const used = new Set((result.data || []).map((row) => String(row.aaid || '').toUpperCase()))
+    const number = Array.from({ length: 900 }, (_, offset) => 999 - offset).find((candidate) => !used.has(`FV${candidate}`))
+    if (!number) throw new Error('All three digit family owner IDs are already in use.')
+    ownerId = `FV${number}`
+    await insert(client, 'account_agents', { aaid: ownerId, name: required(input.owner_name, 'Account owner name'), email: String(input.email || '').trim() || null, phone: String(input.owner_phone || '').trim() || null })
+  }
+  return insert(client, 'family_accounts', {
+    aaid: ownerId, product: required(input.product, 'Product'), due_date: input.due_date || null,
+    email: String(input.email || '').trim() || null, owner_phone: String(input.owner_phone || '').trim() || null,
     paid_status: 'Unpaid', slots_total: slots, slots_taken: 0,
   })
+}
+
+export async function updateFamilyAccount(token, id, input, env) {
+  const slots = Number(input.slots_total)
+  if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be a whole number from 1 to 5.')
+  if (input.aaid && input.owner_name) await updateOne(token, 'account_agents', 'aaid', input.aaid, { name: required(input.owner_name, 'Account owner name') }, env)
+  return updateOne(token, 'family_accounts', 'fid', id, {
+    product: required(input.product, 'Product'), due_date: input.due_date || null,
+    email: String(input.email || '').trim() || null, owner_phone: String(input.owner_phone || '').trim() || null,
+    slots_total: slots,
+  }, env)
 }
 
 export async function addFundTransaction(token, input, accounts, env) {
@@ -168,9 +191,31 @@ export async function addCustomerProduct(token, id, product, env) {
   return updateOne(token, 'customers', 'cid', id, { products: [...products, name] }, env)
 }
 
+export function updateCustomerProducts(token, id, products, env) {
+  if (!Array.isArray(products)) throw new Error('Choose products to save.')
+  return updateOne(token, 'customers', 'cid', id, { products: [...new Set(products.map((item) => required(item, 'Product')))] }, env)
+}
+
+export function updateCustomerWhatsApp(token, id, link, phone, env) {
+  const url = new URL(required(link, 'WhatsApp link'))
+  if (!['wa.me', 'wa.link', 'api.whatsapp.com', 'chat.whatsapp.com'].includes(url.hostname)) throw new Error('Enter a WhatsApp link.')
+  return updateOne(token, 'customers', 'cid', id, { whatsapp_link: url.href, phone: String(phone || '').trim() || null }, env)
+}
+
+export function updateFamilyWhatsApp(token, id, link, phone, env) {
+  const url = new URL(required(link, 'WhatsApp link'))
+  if (!['wa.me', 'wa.link', 'api.whatsapp.com', 'chat.whatsapp.com'].includes(url.hostname)) throw new Error('Enter a WhatsApp link.')
+  return updateOne(token, 'family_accounts', 'fid', id, { whatsapp_link: url.href, owner_phone: String(phone || '').trim() || null }, env)
+}
+
 export function updateFamilyPaid(token, id, paid, env) {
   if (!['Paid', 'Unpaid'].includes(paid)) throw new Error('Choose Paid or Unpaid.')
   return updateOne(token, 'family_accounts', 'fid', id, { paid_status: paid }, env)
+}
+
+export function updateFamilyActivity(token, id, activity, env) {
+  if (!['Active', 'Inactive'].includes(activity)) throw new Error('Choose Active or Inactive.')
+  return updateOne(token, 'family_accounts', 'fid', id, { activity_status: activity }, env)
 }
 
 export function updateProductActive(token, id, active, env) {

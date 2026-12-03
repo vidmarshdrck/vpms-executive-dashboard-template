@@ -20,9 +20,11 @@
   visibility: hidden;
 }
 
+.vh-app .ve-pages .slide-tabs-bar { display: flex; flex-direction: column; align-items: stretch; }
+.vh-app .ve-pages .slide-tabs-action { align-self: flex-end; margin: 10px 0 12px; }
 .vh-app .ve-pages .ve-summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin: 0 0 8px;
 }
@@ -57,7 +59,7 @@
 .vh-app .ve-pages .ve-calendar-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
 .vh-app .ve-pages .ve-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); min-width: 770px; }
 .vh-app .ve-pages .ve-calendar-weekday { padding: 10px; text-align: center; color: #fff; background: #174d91; font-size: 12px; }
-.vh-app .ve-pages .ve-calendar-cell { min-height: 150px; padding: 9px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); background: #fff; }
+.vh-app .ve-pages .ve-calendar-cell { min-height: 108px; padding: 9px; border: 0; border-top: 1px solid var(--border); border-right: 1px solid var(--border); background: #fff; text-align: left; font: inherit; cursor: pointer; }
 .vh-app .ve-pages .ve-calendar-cell:nth-child(7n) { border-right: 0; }
 .vh-app .ve-pages .ve-calendar-cell.is-empty { background: #f5f7fa; }
 .vh-app .ve-pages .ve-calendar-date { display: block; font-weight: 700; color: #173c6e; margin-bottom: 8px; }
@@ -117,18 +119,24 @@
 }
 
 .vh-app .ve-pages .ve-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 16px; }
-.vh-app .ve-pages .ve-customer-controls { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 12px; margin: 0 0 16px; border: 1px solid #dce7f4; border-radius: 10px; background: #f6f9fd; }
+.vh-app .ve-pages .ve-customer-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; margin: 12px 0 16px; border: 1px solid #dce7f4; border-radius: 10px; background: #f6f9fd; }
+.vh-app .ve-pages .ve-customer-controls > .ve-search { flex: 1; width: min(100%, 320px); max-width: none; }
 .vh-app .ve-pages .ve-control-search { display: grid; gap: 5px; min-width: min(100%, 280px); flex: 1; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
 .vh-app .ve-pages .ve-customer-controls .ve-search { width: 100%; max-width: none; }
 .vh-app .ve-pages .ve-customer-controls .ve-filter select { min-width: 170px; }
 .vh-app .ve-pages .ve-filter { display: grid; gap: 5px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
 .vh-app .ve-pages .ve-filter select { min-width: 150px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text-primary); font: inherit; }
-.vh-app .ve-pages .ve-edit-status select.chip { cursor: pointer; appearance: auto; border: 1px solid currentColor; border-radius: 7px; min-height: 30px; padding: 3px 7px; font: inherit; font-size: 12px; font-weight: 700; text-transform: capitalize; }
-.vh-app .ve-pages .ve-edit-status select.chip.green { color: #116b43; background: #e2f5ea; border-color: #9ad5b3; }
-.vh-app .ve-pages .ve-edit-status select.chip.amber { color: #8f4a11; background: #fff1d7; border-color: #e9c67e; }
+.vh-app .ve-pages .ve-edit-status button.chip { cursor: pointer; border: 1px solid currentColor; border-radius: 7px; min-height: 30px; width: max-content; padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.vh-app .ve-pages .ve-edit-status button.chip.green { color: #116b43; background: #e2f5ea; border-color: #9ad5b3; }
+.vh-app .ve-pages .ve-edit-status button.chip.amber { color: #8f4a11; background: #fff1d7; border-color: #e9c67e; }
+.vh-app .ve-pages .ve-compact-status { width: 1%; white-space: nowrap; }
+.vh-app .ve-pages .ve-flow-income { color: #116b43; background: #e2f5ea; border: 1px solid #9ad5b3; }
+.vh-app .ve-pages .ve-flow-expense { color: #a42c52; background: #ffe8ef; border: 1px solid #e8a3b6; }
+.vh-app .ve-pages .ve-flow-transfer { color: #975c09; background: #fff1d2; border: 1px solid #e6c275; }
 .vh-app .ve-pages .ve-inline-error { display: block; max-width: 150px; color: #a51d21; font-size: 11px; }
 .vh-app .ve-pages .ve-cell-edit { border: 0; background: transparent; color: var(--text-primary); font: inherit; text-align: left; padding: 3px 0; cursor: pointer; border-bottom: 1px dashed #9fb4d0; }
 .vh-app .ve-pages .ve-cell-edit:hover { color: #1454a8; }
+.vh-app .ve-pages .ve-nickname { display: block; color: var(--text-secondary); font-size: 11px; }
 .vh-app .ve-pages .ve-filter select:focus-visible { outline: 2px solid #1454c0; outline-offset: 2px; }
 .vh-app .ve-pages .ve-account-analysis { display: grid; gap: 16px; margin-bottom: 16px; }
 .vh-app .ve-pages .ve-leader-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
@@ -212,7 +220,10 @@
 .vh-app .ve-pages .ve-status.green i { background: var(--rag-green); }
 .vh-app .ve-pages .ve-status.amber i { background: var(--rag-amber); }
 .vh-app .ve-pages .ve-status.red i { background: var(--rag-red); }
-.vh-app .ve-pages .kpi-grid.ve-finance { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vh-app .ve-pages .kpi-grid.ve-finance { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.vh-app .ve-pages .ve-finance .card-body { min-height: 110px; display: flex; flex-direction: column; justify-content: space-between; }
+.vh-app .ve-pages .ve-finance .stat-desc { order: -1; align-self: flex-start; }
+.vh-app .ve-pages .ve-finance .stat-num { align-self: flex-end; text-align: right; }
 .vh-app .ve-pages .ve-customer-cards { display: none; }
 .vh-app .ve-pages .ve-customer-card .btn { margin-top: 8px; }
 .vh-app .ve-pages .ve-customer-card .record-line { align-items: flex-start; }
@@ -257,7 +268,21 @@
 .vh-app .ve-pages .ve-action-form :is(input,select,textarea) { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text-primary); font: inherit; }
 .vh-app .ve-pages .ve-action-form textarea { resize: vertical; }
 .vh-app .ve-pages .ve-action-wide,.vh-app .ve-pages .ve-action-note,.vh-app .ve-pages .ve-action-submit { grid-column: 1 / -1; }
-.vh-app .ve-pages .ve-action-submit { display: flex; justify-content: flex-end; }
+.vh-app .ve-pages .ve-action-submit { display: flex; justify-content: flex-end; align-items: center; gap: 16px; grid-column: 1 / -1; }
+.vh-app .ve-pages .ve-dialog-close { font-size: 27px; line-height: 1; min-width: 36px; min-height: 36px; padding: 0; }
+.vh-app .ve-pages .ve-product-choices { display: flex; flex-wrap: wrap; gap: 10px 16px; border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+.vh-app .ve-pages .ve-product-choices legend { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.vh-app .ve-pages .ve-product-choices label { display: inline-flex; align-items: center; gap: 7px; }
+.vh-app .ve-pages .ve-product-choices input { width: auto; min-height: 0; }
+.vh-app .ve-pages .ve-fund-account-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+.vh-app .ve-pages .ve-fund-account-tile { display: grid; gap: 7px; padding: 18px; text-align: left; color: var(--text-primary); cursor: pointer; font: inherit; }
+.vh-app .ve-pages .ve-fund-account-tile .num { font-size: 24px; font-weight: 700; }
+.vh-app .ve-pages .ve-account-bars { display: grid; gap: 17px; }
+.vh-app .ve-pages .ve-account-bars > div { display: grid; gap: 5px; }
+.vh-app .ve-pages .ve-account-bars span { color: var(--text-secondary); }
+.vh-app .ve-pages .ve-account-bar { height: 12px; background: #e5ebf5; border-radius: 7px; overflow: hidden; }
+.vh-app .ve-pages .ve-account-bar span { display: block; height: 100%; background: #1454a8; }
+.vh-app .ve-pages .ve-account-bar.is-activity span { background: #22a068; }
 .vh-app .ve-pages .ve-action-note { margin: 0; color: var(--text-secondary); font-size: 13px; }
 .vh-app .ve-pages .ve-category-budgets,.vh-app .ve-pages .ve-planned-posts { margin: 16px 0; }
 .vh-app .ve-pages .ve-category-budgets > .ve-action-card,.vh-app .ve-pages .ve-planned-posts > .ve-action-card { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
@@ -265,3 +290,4 @@
 .vh-app .ve-pages .ve-entry-list li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .vh-app .ve-pages .ve-entry-list li:last-child { border-bottom: 0; }
 @media (max-width: 600px) { .vh-app .ve-pages .ve-action-form { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .vh-app .ve-pages .ve-fund-account-tiles { grid-template-columns: 1fr; } .vh-app .ve-pages .ve-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

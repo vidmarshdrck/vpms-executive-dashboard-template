@@ -19,6 +19,9 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
       GRANT USAGE ON SCHEMA storage TO authenticated;
       GRANT SELECT, INSERT, DELETE ON storage.objects TO authenticated;
       CREATE TABLE public.ve_bank_transactions (id serial PRIMARY KEY, txn_date date, amount numeric);
+      CREATE TABLE public.ve_bank_accounts (id text PRIMARY KEY);
+      CREATE TABLE public.customers (cid text PRIMARY KEY);
+      CREATE TABLE public.family_accounts (fid serial PRIMARY KEY);
       CREATE TABLE public.marketing (id serial PRIMARY KEY, date date);
     `)
     const sql = await readFile(new URL('./20261203_ve_dashboard_extensions.sql', import.meta.url), 'utf8')

@@ -57,7 +57,7 @@ test('family accounts map connected names and leave email blank when none is sto
   }), TODAY)
   assert.equal(blankName.activeAccounts[0].owner, 'Not recorded')
   assert.equal(blankName.activeAccounts[0].agent, '')
-  assert.equal(JSON.stringify(named).includes('agent@example.com'), false)
+  assert.equal(named.activeAccounts[0].email, 'agent@example.com')
   assert.equal(model.activeAccounts[0].names, 'Amara Banda, Lombe Phiri')
   assert.equal(model.activeAccounts[0].email, '')
   assert.equal(model.inactiveAccounts.find((account) => account.id === '8').members[0].unmatched, true)

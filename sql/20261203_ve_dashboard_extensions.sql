@@ -2,6 +2,20 @@
 -- record table is for monthly category budgets, which VE does not yet store.
 BEGIN;
 
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS nickname text,
+  ADD COLUMN IF NOT EXISTS whatsapp_link text;
+
+ALTER TABLE public.family_accounts
+  ADD COLUMN IF NOT EXISTS email text,
+  ADD COLUMN IF NOT EXISTS owner_phone text,
+  ADD COLUMN IF NOT EXISTS whatsapp_link text,
+  ADD COLUMN IF NOT EXISTS activity_status text CHECK (activity_status IN ('Active', 'Inactive'));
+
+ALTER TABLE public.ve_bank_accounts
+  ADD COLUMN IF NOT EXISTS reported_balance numeric(14, 2),
+  ADD COLUMN IF NOT EXISTS cards jsonb NOT NULL DEFAULT '[]'::jsonb;
+
 ALTER TABLE public.ve_bank_transactions
   ADD COLUMN IF NOT EXISTS txn_at timestamptz,
   ADD COLUMN IF NOT EXISTS family_account_id text,

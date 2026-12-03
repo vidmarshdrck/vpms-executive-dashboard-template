@@ -8,16 +8,16 @@ import { monthLabel } from './fundsMonth.js'
 import { dateInPeriod, periodBounds } from './reportingPeriod.js'
 export { VE_UPCOMING } from './veUpcoming.js'
 
-export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5'
-export const CUSTOMER_COLUMNS = 'cid,name,phone,products,status,total_spent,due_date,date_joined'
+export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5,email,owner_phone,whatsapp_link,activity_status'
+export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,products,status,total_spent,due_date,date_joined,whatsapp_link'
 export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status'
 export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee'
 export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
 export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active'
-export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,created_at'
+export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,reported_balance,cards,created_at'
 export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,fx_quoted_at,fx_source,fx_evidence,transfer_group'
-export const AGENT_COLUMNS = 'aaid,name'
+export const AGENT_COLUMNS = 'aaid,name,phone,email'
 
 export const COPY = {
   signedOut: 'Sign in to see these records.',
@@ -134,7 +134,9 @@ function mapCustomer(row) {
   return {
     id: String(row.cid || ''),
     name: String(row.name || '').trim() || 'Unnamed customer',
+    nickname: String(row.nickname || '').trim(),
     phone: String(row.phone || '').trim(),
+    whatsappLink: String(row.whatsapp_link || '').trim(),
     dueDate: isoDate(row.due_date) || 'Not dated',
     joined: isoDate(row.date_joined),
     products: productList(row.products) || 'None',
@@ -173,7 +175,7 @@ export function filterCustomers(rows, { status = 'All', query = '' } = {}) {
   return rows.filter((row) => {
     if (status && status !== 'All' && row.status !== status) return false
     if (!terms.length) return true
-    const haystack = [row.name, row.phone, row.products, row.id].join(' ').toLowerCase()
+    const haystack = [row.name, row.nickname, row.phone, row.products, row.id].join(' ').toLowerCase()
     return terms.some((term) => haystack.includes(term))
   })
 }
@@ -216,20 +218,25 @@ function mapAccount(row, customers, today, agents) {
     const customer = byId.get(cid)
     return [{ slot, cid, name: customer?.name || cid, unmatched: !customer, lastPayment: customer?.lastPayment || null }]
   })
-  const recordedEmail = String(row.email || '').trim()
+  const recordedEmail = String(row.email || agents.get(String(row.aaid || '').trim())?.email || '').trim()
   const agentId = String(row.aaid || '').trim()
   // The account agent is the family-account owner. Slot customers are members.
   // Adjust this lookup when the owner sends the connected-account list.
-  const holder = personName(agents.get(agentId))
+  const holder = personName(agents.get(agentId)?.name)
   return {
     id: String(row.fid ?? ''),
     plan: String(row.product || '').trim() || 'Unspecified plan',
     dueDate: isoDate(row.due_date) || 'Not dated',
-    activity: accountActivity(row.due_date, today),
+    activity: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : accountActivity(row.due_date, today),
+    activityOverride: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : '',
     paidStatus: String(row.paid_status || '').trim() || 'Unspecified',
     slotsTotal: Number(row.slots_total) || 0,
     slotsTaken: Number(row.slots_taken) || 0,
     email: recordedEmail.includes('@') ? recordedEmail : '',
+    phone: String(row.owner_phone || agents.get(agentId)?.phone || '').trim(),
+    whatsappLink: String(row.whatsapp_link || '').trim(),
+    agentId,
+    ownerCode: /^FV(\d{3})$/i.exec(agentId)?.[1] || agentId,
     owner: holder || 'Not recorded',
     names: members.map((member) => member.name).join(', '),
     agent: holder,
@@ -340,6 +347,8 @@ function mapBankAccount(row) {
     currency: String(row.currency || '').trim() || 'ZMW',
     last4: lastFourDigits(row.account_last4),
     openingBalance: parseAmount(row.opening_balance),
+    reportedBalance: parseAmount(row.reported_balance),
+    cards: Array.isArray(row.cards) ? row.cards : [],
   }
 }
 
@@ -417,7 +426,9 @@ export function paymentAccounts(bankAccounts, bankTransactions) {
     name: paymentAccountName(account),
     currency: account.currency || 'ZMW',
     last4: lastFourDigits(account.last4),
-    balance: currentBalance(account, bankTransactions),
+    balance: account.reportedBalance ?? currentBalance(account, bankTransactions),
+    bank: account.bank,
+    cards: account.cards || [],
   }))
 }
 
@@ -568,7 +579,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     for (const row of agentSource.rows) {
       const id = String(row.aaid || '').trim()
       const name = String(row.name || '').trim()
-      if (id && name) agents.set(id, name)
+      if (id && name) agents.set(id, { name, phone: row.phone, email: row.email })
     }
   }
   const reconciliationSource = sources.reconciliation || { access: 'empty', rows: [] }
@@ -588,7 +599,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     if (displaySnapshot) return {
       ...account,
       sourceActivity: account.activity,
-      activity: displaySnapshot.active.includes(Number(account.id)) ? 'Active' : 'Inactive',
+      activity: account.activityOverride || (displaySnapshot.active.includes(Number(account.id)) ? 'Active' : 'Inactive'),
       activitySource: `Owner-confirmed · 14/11/2026 · Display only (v${displaySnapshot.version}) · Date-derived: ${account.activity}`,
     }
     const confirmed = operationalActivity?.confirmed_activity?.[account.id]
@@ -596,7 +607,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     return {
       ...account,
       sourceActivity: account.activity,
-      activity: ['Active', 'Inactive'].includes(confirmed) ? confirmed : ['Active', 'Inactive'].includes(preserved) ? preserved : account.activity,
+      activity: account.activityOverride || (['Active', 'Inactive'].includes(confirmed) ? confirmed : ['Active', 'Inactive'].includes(preserved) ? preserved : account.activity),
       activitySource: ['Active', 'Inactive'].includes(confirmed) ? `Owner-confirmed · ${operationalActivity.as_of}` : 'Preserved · not owner-confirmed',
     }
   })
@@ -630,7 +641,7 @@ export function buildWorkspace(sources, today = todayIso()) {
       bankTransactions: bankTxnSource.access,
     },
     accounts,
-    accountAgents: [...agents].map(([id, name]) => ({ id, name })),
+    accountAgents: [...agents].map(([id, agent]) => ({ id, ...agent })),
     activeAccounts,
     inactiveAccounts,
     customers,

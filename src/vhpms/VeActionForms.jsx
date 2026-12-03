@@ -2,37 +2,42 @@ import { useEffect, useState } from 'react'
 import { addBudget, addCustomer, addFamilyAccount, addFundTransaction, addPlannedPost, loadBudgets, signedPostMediaUrl } from './veOperations.js'
 import VeDialog from './VeDialog.jsx'
 
-function ActionForm({ title, open, onClose, onSave, children }) {
+function ActionForm({ title, description, open, onClose, onSave, children }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event) {
     event.preventDefault()
     if (busy) return
-    const values = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const data = new FormData(event.currentTarget)
+    const values = Object.fromEntries(data.entries())
+    if (data.has('products')) values.products = data.getAll('products')
     const file = values.media instanceof File && values.media.size ? values.media : null
     delete values.media
     setBusy(true); setError('')
     try { await onSave(values, file); onClose() } catch (cause) { setError(cause.message) } finally { setBusy(false) }
   }
-  return <VeDialog title={`New ${title.toLowerCase()}`} open={open} onClose={onClose}><form className="ve-action-form" onSubmit={submit}>{children}<div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div></form>{error && <p className="ve-form-error" role="alert">{error}</p>}</VeDialog>
+  return <VeDialog title={`New ${title.toLowerCase()}`} description={description || `Enter the details below to add a ${title.toLowerCase()}.`} open={open} onClose={onClose}><form className="ve-action-form" onSubmit={submit}>{children}<div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div></form>{error && <p className="ve-form-error" role="alert">{error}</p>}</VeDialog>
 }
 
 export function AddCustomer({ token, model, onCreated, open, onClose, previewActions }) {
   if (!token) return null
   return <ActionForm title="Customer" open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.customer(values); else await addCustomer(token, values); await onCreated() }}>
-    <label>Name<input name="name" required /></label><label>Phone<input name="phone" type="tel" /></label>
-    <label>Product<select name="product"><option value="">None yet</option>{model.products.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
+    <label>Name<input name="name" required /></label><label>Nickname<input name="nickname" /></label><label>Phone<input name="phone" type="tel" /></label>
+    <fieldset className="ve-product-choices ve-action-wide"><legend>Products · select one or more</legend>{model.products.filter((item) => item.active).map((item) => <label key={item.id}><input type="checkbox" name="products" value={item.name} />{item.name}</label>)}</fieldset>
     <label>Status<select name="status"><option>CONNECTED</option><option>DISCONNECTED</option></select></label>
-    <label>Due date<input name="due_date" type="date" /></label>
+    <label>Due date<input name="due_date" type="date" defaultValue={model.today} /></label>
   </ActionForm>
 }
 
 export function AddFamilyAccount({ token, model, onCreated, open, onClose, previewActions }) {
   if (!token) return null
   return <ActionForm title="Family account" open={open} onClose={onClose} onSave={async (values) => { if (previewActions) await previewActions.family(values); else await addFamilyAccount(token, values); await onCreated() }}>
-    <label>Account owner<select name="aaid" required><option value="">Choose owner</option>{(model.accountAgents || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label>Existing account owner<select name="aaid"><option value="">Create a new owner</option>{(model.accountAgents || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label>New owner name<input name="owner_name" placeholder="Enter name if new" /></label>
     <label>Product<select name="product" required><option value="">Choose product</option>{model.products.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
-    <label>Due date<input name="due_date" type="date" /></label>
+    <label>Owner email<input name="email" type="email" /></label>
+    <label>Owner phone<input name="owner_phone" type="tel" /></label>
+    <label>Due date<input name="due_date" type="date" defaultValue={model.today} /></label>
     <label>Slots<input name="slots_total" type="number" min="1" max="5" step="1" defaultValue="5" required /></label>
   </ActionForm>
 }

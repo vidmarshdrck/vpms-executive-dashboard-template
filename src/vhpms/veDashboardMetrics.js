@@ -21,11 +21,14 @@ export function accountLeaders(rows, currency) {
 // A current slot is only a current association; it is not proof of the
 // historical allocation of an older payment.
 export function transactionAssociation(row, familyAccounts) {
-  if (row.familyAccountId) return `Family ${row.familyAccountId} · ${row.slot ? `slot ${row.slot}` : 'slot not recorded'}`
+  if (row.familyAccountId) {
+    const account = (familyAccounts || []).find((item) => String(item.id) === String(row.familyAccountId))
+    return `Family ${account?.ownerCode || row.familyAccountId} · ${row.slot ? `slot ${row.slot}` : 'slot not recorded'}`
+  }
   if (!row.cid) return 'Not linked'
   const matches = (familyAccounts || []).flatMap((account) => (account.members || []).filter((member) => member.cid === row.cid).map((member) => ({ account, member })))
   if (matches.length !== 1) return matches.length ? 'Multiple current slots' : 'No current slot'
-  return `Current family ${matches[0].account.id} · slot ${matches[0].member.slot}`
+  return `Current family ${matches[0].account.ownerCode || matches[0].account.id} · slot ${matches[0].member.slot}`
 }
 
 // Revenue LTV is observed customer payments, never a forecast of future value.
