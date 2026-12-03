@@ -315,3 +315,17 @@ test('weekly subscriptions and overview counts use the stored rows', () => {
   assert.equal(moneySoFar([], [], { bankAccounts: 'blocked', bankTransactions: 'ok' }, '2026-12-31'), null)
   assert.equal(moneySoFar([], [], { bankAccounts: 'empty', bankTransactions: 'empty' }, '2026-12-31'), '')
 })
+
+test('family slots expose the paid combo products, due date, and one fixed discount', () => {
+  const model = buildWorkspace(sources({
+    familyAccounts: { access: 'ok', rows: [{ fid: 10, aaid: 'FV301', product: 'Netflix', slots_total: 5, slots_taken: 1, slot_1: 'C1' }] },
+    customers: { access: 'ok', rows: [{ cid: 'C1', name: 'Amara', products: ['Netflix', 'Spotify'], status: 'CONNECTED', due_date: '2026-12-01' }] },
+    orders: { access: 'ok', rows: [
+      { oid: 'O1', cid: 'C1', date: '2026-11-03', amount: 280, product: 'Netflix', months: 2, transaction_id: 'COMBO-1' },
+      { oid: 'O2', cid: 'C1', date: '2026-11-03', amount: 160, product: 'Spotify', months: 2, transaction_id: 'COMBO-1' },
+    ] },
+  }), TODAY)
+  assert.deepEqual(model.accounts[0].members[0].paidProducts, ['Netflix', 'Spotify'])
+  assert.equal(model.accounts[0].members[0].dueDate, '2027-01-03')
+  assert.equal(model.accounts[0].members[0].comboDiscount, 20)
+})

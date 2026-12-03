@@ -180,16 +180,19 @@ export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
         <div className="card-body">
           {account.members.length ? (
             <>
+              <p className="stat-desc ve-family-discount-note">A combo of two products paid together for at least two months gets one K 20.00 discount, regardless of the number of months.</p>
               <div className="member-table tbl-scroll">
                 <table className="data">
-                  <thead><tr><th>Name</th><th>Slot</th><th>Last payment</th><th className="num">Amount</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Slot</th><th>Due date</th><th>Product paid</th><th>Months paid</th><th className="num">Discount</th></tr></thead>
                   <tbody>
                     {account.members.map((member) => (
                       <tr key={`${member.cid}-${member.slot}`} className={member.cid === highlightCustomerId ? 've-highlight-member' : ''}>
                         <td>{member.name}</td>
                         <td>{member.slot}</td>
-                        <td>{member.lastPayment ? paymentDate(member.lastPayment.date) : 'No payment recorded'}</td>
-                        <td className="num">{member.lastPayment ? formatK(member.lastPayment.amount) : '—'}</td>
+                        <td>{displayDate(member.dueDate || 'Not dated')}</td>
+                        <td>{member.paidProducts?.length ? member.paidProducts.join(' + ') : 'No payment recorded'}</td>
+                        <td>{member.monthsPaid ? `${member.monthsPaid} ${member.monthsPaid === 1 ? 'month' : 'months'}` : '—'}</td>
+                        <td className="num">{member.comboDiscount ? formatK(member.comboDiscount) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -200,9 +203,10 @@ export function FamilyModal({ account, onClose, highlightCustomerId = '' }) {
                   <li key={`${member.cid}-${member.slot}`} className={`record-card${member.cid === highlightCustomerId ? ' ve-highlight-member' : ''}`}>
                     <div className="record-line">
                       <strong>{member.name}</strong>
-                      <span className="num">{member.lastPayment ? formatK(member.lastPayment.amount) : '—'}</span>
+                      <span>Slot {member.slot}</span>
                     </div>
-                    <p className="record-meta">Slot {member.slot} · {member.lastPayment ? paymentDate(member.lastPayment.date) : 'No payment recorded'}</p>
+                    <p className="record-meta">Due {displayDate(member.dueDate || 'Not dated')} · {member.paidProducts?.length ? member.paidProducts.join(' + ') : 'No payment recorded'}</p>
+                    <p className="record-meta">{member.monthsPaid ? `${member.monthsPaid} ${member.monthsPaid === 1 ? 'month' : 'months'} paid` : 'Months not recorded'} · {member.comboDiscount ? `Combo discount ${formatK(member.comboDiscount)}` : 'No discount'}</p>
                   </li>
                 ))}
               </ul>

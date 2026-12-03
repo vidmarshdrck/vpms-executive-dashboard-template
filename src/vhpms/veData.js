@@ -5,11 +5,12 @@ import { accountClosingBalance, closingBalances, projectBudget } from './bankBud
 import { formatAmount } from './workspaceCharts.js'
 import { slicesBy } from './books.js'
 import { monthLabel } from './fundsMonth.js'
+import { memberBilling } from './veMemberBilling.js'
 import { dateInPeriod, periodBounds } from './reportingPeriod.js'
 export { VE_UPCOMING } from './veUpcoming.js'
 
 export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5,email,owner_phone,whatsapp_link,activity_status'
-export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,email,products,status,total_spent,due_date,date_joined,whatsapp_link,payment_transaction_id,payment_bank_transaction_id'
+export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,email,products,status,total_spent,due_date,date_joined,whatsapp_link,payment_transaction_id,payment_bank_transaction_id,payment_products'
 export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status,fund_account_id,transaction_id,txn_at,family_account_id,slot_no'
 export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee,fund_account_id,transaction_id,txn_at,slot_no'
 export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
@@ -142,6 +143,7 @@ function mapCustomer(row) {
     joined: isoDate(row.date_joined),
     paymentTransactionId: String(row.payment_transaction_id || ''),
     paymentBankTransactionId: row.payment_bank_transaction_id == null ? '' : String(row.payment_bank_transaction_id),
+    paymentProducts: Array.isArray(row.payment_products) ? row.payment_products.map((name) => String(name).trim()).filter(Boolean) : [],
     products: productList(row.products) || 'None',
     status: String(row.status || '').trim() || 'Unspecified',
     totalSpent: amountOrZero(row.total_spent),
@@ -213,13 +215,13 @@ export function personName(value) {
   return name
 }
 
-function mapAccount(row, customers, today, agents) {
+function mapAccount(row, customers, today, agents, orders, bankTransactions) {
   const byId = new Map(customers.map((customer) => [customer.id, customer]))
   const members = [1, 2, 3, 4, 5].flatMap((slot) => {
     const cid = String(row[`slot_${slot}`] || '').trim()
     if (!cid) return []
     const customer = byId.get(cid)
-    return [{ slot, cid, name: customer?.name || cid, unmatched: !customer, lastPayment: customer?.lastPayment || null }]
+    return [{ slot, cid, name: customer?.name || cid, unmatched: !customer, lastPayment: customer?.lastPayment || null, ...memberBilling(customer, String(row.product || ''), orders, bankTransactions) }]
   })
   const recordedEmail = String(row.email || agents.get(String(row.aaid || '').trim())?.email || '').trim()
   const agentId = String(row.aaid || '').trim()
@@ -605,7 +607,7 @@ export function buildWorkspace(sources, today = todayIso()) {
   const displaySnapshot = ownerDisplayFor(sources, reconciliation)
   // Finance inputs stay purely source/date-derived, regardless of display evidence.
   const sourceAccounts = sources.familyAccounts.access === 'ok'
-    ? sources.familyAccounts.rows.map(row => mapAccount(row, customers, today, agents)) : []
+    ? sources.familyAccounts.rows.map(row => mapAccount(row, customers, today, agents, sources.orders.access === 'ok' ? sources.orders.rows : [], sources.bankTransactions?.access === 'ok' ? sources.bankTransactions.rows : [])) : []
   const sourceIds = new Set(sourceAccounts.map(account => Number(account.id)))
   const completeSource = sourceAccounts.length === 18 && sourceIds.size === 18
     && Array.from({ length: 18 }, (_, i) => i + 1).every(id => sourceIds.has(id))

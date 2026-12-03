@@ -152,6 +152,7 @@
 .vh-app .ve-pages .ve-cell-edit:hover { color: #1454a8; }
 .vh-app .ve-pages .ve-family-links { display: grid; justify-items: start; gap: 3px; }
 .vh-app .ve-pages .ve-highlight-member { background: #fff0bf; outline: 2px solid #d39400; outline-offset: -2px; }
+.vh-app .ve-pages .ve-family-discount-note { margin: 0 0 14px; }
 .vh-app .ve-pages .ve-nickname { display: block; color: var(--text-secondary); font-size: 11px; }
 .vh-app .ve-pages .ve-customer-name { font-weight: 650; }
 .vh-app .ve-pages .ve-customer-profile { display: grid; gap: 18px; }

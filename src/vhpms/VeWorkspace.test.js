@@ -165,8 +165,8 @@ test('the VE pages render mapped records', () => {
     account: {
       id: '7', owner: 'Amara Banda', plan: 'Netflix', slotsTaken: 2, slotsTotal: 5,
       members: [
-        { slot: 1, cid: 'C1', name: 'Amara Banda', lastPayment: { date: '2026-11-08', amount: 120 } },
-        { slot: 2, cid: 'C2', name: 'Lombe Phiri', lastPayment: null },
+        { slot: 1, cid: 'C1', name: 'Amara Banda', dueDate: '2027-03-08', paidProducts: ['Netflix', 'Spotify'], monthsPaid: 4, comboDiscount: 20 },
+        { slot: 2, cid: 'C2', name: 'Lombe Phiri', dueDate: 'Not dated', paidProducts: [], monthsPaid: null, comboDiscount: 0 },
       ],
     },
     onClose: () => {},
@@ -175,10 +175,13 @@ test('the VE pages render mapped records', () => {
   assert.match(dialog, /family-modal-title/)
   assert.match(dialog, /Owner · Amara Banda · 2 of 5 slots/)
   assert.match(dialog, /Lombe Phiri/)
-  assert.match(dialog, /Slot 2 · No payment recorded/)
-  assert.match(dialog, /8 Nov 2026/)
+  assert.match(dialog, /No payment recorded/)
+  assert.match(dialog, /8 Mar 2027/)
+  assert.match(dialog, /Netflix \+ Spotify/)
+  assert.match(dialog, /4 months/)
   assert.match(dialog, /class="num"/)
-  assert.match(dialog, /K 120\.00/)
+  assert.match(dialog, /K 20\.00/)
+  assert.doesNotMatch(dialog, /Last payment/)
   assert.match(html, />Email</)
   assert.doesNotMatch(html, /aria-label="Email not recorded"/)
   assert.match(html, /Finances/)

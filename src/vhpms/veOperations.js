@@ -97,6 +97,7 @@ export async function addCustomer(token, input, env) {
     products, status: payment ? 'PAID' : 'LEAD',
     due_date: payment?.dueDate || null, date_joined: new Date().toISOString().slice(0, 10),
     payment_transaction_id: payment?.reference || null, payment_bank_transaction_id: payment?.id || null,
+    payment_products: payment ? products : null,
     total_spent: payment?.amount || 0,
   })
 }

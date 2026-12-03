@@ -7,7 +7,8 @@ ALTER TABLE public.customers
   ADD COLUMN IF NOT EXISTS email text,
   ADD COLUMN IF NOT EXISTS whatsapp_link text,
   ADD COLUMN IF NOT EXISTS payment_transaction_id text,
-  ADD COLUMN IF NOT EXISTS payment_bank_transaction_id bigint;
+  ADD COLUMN IF NOT EXISTS payment_bank_transaction_id bigint,
+  ADD COLUMN IF NOT EXISTS payment_products text[];
 
 ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS fund_account_id text,
