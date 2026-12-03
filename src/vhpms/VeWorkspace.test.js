@@ -109,6 +109,13 @@ test('family popup marks the selected customer and plan table shows monthly pric
   assert.match(page, /Price \/ 3 months/)
 })
 
+test('customer names open profiles and VE tabs expose a moving underline', () => {
+  const page = renderWorkspace(workspaceModel())
+  assert.match(page, /class="ve-cell-edit ve-customer-name" aria-haspopup="dialog"[^>]*>Amara Banda/)
+  assert.match(page, /class="slide-tabs has-sliding-indicator"/)
+  assert.match(page, /class="slide-tab-indicator" aria-hidden="true"/)
+})
+
 function renderHome(id = 've', books = emptyBooks()) {
   return renderToStaticMarkup(createElement(BusinessHome, { books, businessId: id, onChange: () => { throw new Error('read only') } }))
 }
@@ -123,7 +130,7 @@ test('the VE pages render mapped records', () => {
   assert.doesNotMatch(html, /Activity evidence/)
   assert.doesNotMatch(html, />FID</)
   assert.match(html, /Amara Banda/)
-  assert.doesNotMatch(html, />Amara Banda<\/button>/)
+  assert.match(html, /aria-haspopup="dialog"[^>]*>Amara Banda<\/button>/)
   assert.match(html, /Twaambo Banda/)
   assert.doesNotMatch(html, /Same as owner/)
   assert.match(html, /5 Dec 2026/)

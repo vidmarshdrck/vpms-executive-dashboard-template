@@ -465,20 +465,41 @@ function Customers({ model, token, onCreated, previewActions }) {
   const [familyFocus, setFamilyFocus] = useState(null)
   const [dueCustomer, setDueCustomer] = useState(null)
   const [dueError, setDueError] = useState('')
+  const [profileId, setProfileId] = useState('')
   const message = accessMessage(model.access.customers, '', COPY.customersBlocked)
   const statuses = [...new Set(model.customers.map((row) => row.status))]
   const rows = filterCustomers(model.customers, { status, query })
+  const profile = model.customers.find((row) => row.id === profileId)
   const emptyCopy = customerResultMessage(query, rows.length)
   const openProducts = (row) => { setProductCustomer(row); setSelectedProducts(String(row.products || '').split(',').map((part) => part.trim()).filter((part) => part && part !== 'None')); setProductError('') }
   const familyFor = (row) => {
     const seats = model.accounts.flatMap((account) => account.members.filter((member) => member.cid === row.id).map((member) => ({ account, member })))
-    return seats.length ? <span className="ve-family-links">{seats.map(({ account, member }) => <button key={`${account.id}-${member.slot}`} type="button" className="ve-cell-edit" aria-haspopup="dialog" onClick={() => setFamilyFocus({ account, customerId: row.id })}>Family {account.ownerCode || account.id} · slot {member.slot}</button>)}</span> : 'No current slot'
+    return seats.length ? <span className="ve-family-links">{seats.map(({ account, member }) => <button key={`${account.id}-${member.slot}`} type="button" className="ve-cell-edit" aria-haspopup="dialog" onClick={() => { setProfileId(''); setFamilyFocus({ account, customerId: row.id }) }}>Family {account.ownerCode || account.id} · slot {member.slot}</button>)}</span> : 'No current slot'
   }
   const customerStatus = (row) => token && ['CONNECTED', 'DISCONNECTED'].includes(row.status) ? <EditableStatus value={row.status} options={['CONNECTED', 'DISCONNECTED']} label={`Status for ${row.name}`} onSave={async (next) => { if (previewActions) await previewActions.customerStatus(row.id, next); else await updateCustomerStatus(token, row.id, next); await onCreated() }} /> : <StatusMark value={row.status} />
   return (
     <>
       <h2 className="sr-only">Customers</h2>
       <FamilyModal account={familyFocus?.account} highlightCustomerId={familyFocus?.customerId} onClose={() => setFamilyFocus(null)} />
+      <VeDialog title={profile?.name || 'Customer profile'} description={profile?.nickname ? `Also known as ${profile.nickname}` : 'Customer details and activity'} open={Boolean(profile)} onClose={() => setProfileId('')}>
+        {profile && <div className="ve-customer-profile">
+          <dl className="ve-profile-details">
+            <div><dt>Customer ID</dt><dd>{profile.id}</dd></div>
+            <div><dt>Status</dt><dd><StatusMark value={profile.status} /></dd></div>
+            <div><dt>Phone</dt><dd>{profile.phone || 'Not recorded'}</dd></div>
+            <div><dt>Email</dt><dd>{profile.email || 'Not recorded'}</dd></div>
+            <div><dt>Products</dt><dd>{profile.products}</dd></div>
+            <div><dt>Due date</dt><dd>{profile.dueDate}</dd></div>
+            <div><dt>Joined</dt><dd>{profile.joined || 'Not recorded'}</dd></div>
+            <div><dt>Transaction ID</dt><dd>{profile.paymentTransactionId || 'Not linked'}</dd></div>
+            <div><dt>Last payment</dt><dd>{profile.lastPayment ? `${paymentDate(profile.lastPayment.date)} · ${formatK(profile.lastPayment.amount)}` : 'No payment recorded'}</dd></div>
+            <div><dt>LTV</dt><dd>{formatK(profile.totalSpent)}</dd></div>
+          </dl>
+          <div><h3>Family accounts and slots</h3>{familyFor(profile)}</div>
+          <div><h3>Engagements and payments</h3>{model.income.filter((item) => item.cid === profile.id).length ? <ul className="ve-profile-engagements">{model.income.filter((item) => item.cid === profile.id).map((item) => <li key={item.id}>{paymentDate(item.date)} · {item.category} · {formatK(item.amount)}{item.reference ? ` · ${item.reference}` : ''}</li>)}</ul> : <p className="stat-desc">No order engagements recorded.</p>}</div>
+          <WhatsAppLink row={profile} onSetup={(row) => { setProfileId(''); setContact(row) }} />
+        </div>}
+      </VeDialog>
       <VeDialog title={`Edit due date · ${dueCustomer?.name || ''}`} description="The date was calculated when the payment was matched. Change it here when the customer's renewal date changes." open={Boolean(dueCustomer)} onClose={() => setDueCustomer(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setDueError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.customerDueDate(dueCustomer.id, values.due_date); else await updateCustomerDueDate(token, dueCustomer.id, values.due_date); await onCreated(); setDueCustomer(null) } catch (cause) { setDueError(cause.message) } }}><label>Due date<input name="due_date" type="date" defaultValue={dueCustomer?.dueDate === 'Not dated' ? '' : dueCustomer?.dueDate || ''} /></label><div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={() => setDueCustomer(null)}>Cancel</button><button type="submit" className="btn btn-primary">Save date</button></div></form>{dueError && <p className="ve-form-error" role="alert">{dueError}</p>}</VeDialog>
       {message ? <Message>{message}</Message> : (
         <section className="card" style={{ marginBottom: 16 }}>
@@ -492,7 +513,7 @@ function Customers({ model, token, onCreated, previewActions }) {
               rows={rows}
               empty={emptyCopy}
               columns={[
-                { key: 'name', label: <ColumnLabel icon="user">Name</ColumnLabel>, cell: (row) => <>{row.name}{row.nickname && <small className="ve-nickname">{row.nickname}</small>}</> },
+                { key: 'name', label: <ColumnLabel icon="user">Name</ColumnLabel>, cell: (row) => <button type="button" className="ve-cell-edit ve-customer-name" aria-haspopup="dialog" onClick={() => setProfileId(row.id)}>{row.name}{row.nickname && <small className="ve-nickname">{row.nickname}</small>}</button> },
                 { key: 'due', label: <ColumnLabel icon="calendar">Due date</ColumnLabel>, cell: (row) => token ? <button type="button" className="ve-cell-edit" onClick={() => { setDueError(''); setDueCustomer(row) }} aria-label={`Edit due date for ${row.name}`}>{row.dueDate}</button> : row.dueDate },
                 { key: 'products', label: <ColumnLabel icon="package">Products</ColumnLabel>, cell: (row) => <button type="button" className="ve-cell-edit" title="Double click to edit products" onDoubleClick={() => openProducts(row)} onClick={() => { if (window.matchMedia('(pointer: coarse)').matches) openProducts(row) }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') openProducts(row) }}>{row.products}</button> },
                 { key: 'status', label: <ColumnLabel icon="activity">Status</ColumnLabel>, cell: customerStatus },
@@ -507,7 +528,7 @@ function Customers({ model, token, onCreated, previewActions }) {
               {rows.length ? rows.map((row) => (
                 <li key={row.id} className="record-card ve-customer-card">
                   <div className="record-line">
-                    <strong>{row.name}</strong>
+                    <button type="button" className="ve-cell-edit ve-customer-name" aria-haspopup="dialog" onClick={() => setProfileId(row.id)}>{row.name}</button>
                     {customerStatus(row)}
                   </div>
                   <button type="button" className="ve-cell-edit record-meta" onClick={() => openProducts(row)}>{row.products} · Edit products</button>
@@ -796,7 +817,7 @@ function VePages({ view, token, onCreated, previewActions }) {
   const heading = (index) => <VePageHeader title={VE_PAGE_HEADINGS[index][0]} description={VE_PAGE_HEADINGS[index][1]} action={token ? actions[index] : null} onAction={() => setAddOpen(true)} />
   return (
     <div className="wrap biz ve-pages">
-      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { setTab(next); closeAdd() }}>
+      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { setTab(next); closeAdd() }} slidingIndicator>
         <div>{heading(0)}<Overview model={view} /></div>
         <div>{heading(1)}<AddCustomer token={token} model={view} onCreated={onCreated} open={tab === 1 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Customers model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
         <div>{heading(2)}<AddFamilyAccount token={token} model={view} onCreated={onCreated} open={tab === 2 && addOpen} onClose={closeAdd} previewActions={previewActions} /><FamilyAccounts model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
