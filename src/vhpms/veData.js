@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { ownerDisplayFor } from './veOwnerDisplay.js'
 import { validReconciliation } from './veEvidence.js'
-import { closingBalances, projectBudget } from './bankBudget.js'
+import { accountClosingBalance, closingBalances, projectBudget } from './bankBudget.js'
 import { formatAmount } from './workspaceCharts.js'
 import { slicesBy } from './books.js'
 import { monthLabel } from './fundsMonth.js'
@@ -12,11 +12,11 @@ export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total
 export const CUSTOMER_COLUMNS = 'cid,name,phone,products,status,total_spent,due_date,date_joined'
 export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status'
 export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee'
-export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac'
+export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
 export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active'
 export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,created_at'
-export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate'
+export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,fx_quoted_at,fx_source,fx_evidence,transfer_group'
 export const AGENT_COLUMNS = 'aaid,name'
 
 export const COPY = {
@@ -299,7 +299,9 @@ function mapPost(row, today) {
   const date = isoDate(row.date)
   const post = [row.campaign, row.hook_used, row.cta_used].map((item) => String(item || '').trim()).filter(Boolean).join(' · ') || 'Untitled post'
   let status = 'Recorded'
-  if (date && date > today) status = 'Scheduled'
+  if (row.publication_status === 'planned') status = 'Scheduled'
+  else if (row.publication_status === 'published') status = 'Published'
+  else if (date && date > today) status = 'Scheduled'
   else if (date && date <= today) status = 'Published'
   return {
     id: `post-${row.id}`,
@@ -307,6 +309,9 @@ function mapPost(row, today) {
     channel: String(row.channel || '').trim() || 'Unspecified',
     post,
     status,
+    scheduledAt: String(row.scheduled_at || ''),
+    format: String(row.post_format || ''),
+    mediaPath: String(row.media_path || ''),
   }
 }
 
@@ -350,6 +355,13 @@ function mapBankTransaction(row) {
     category: String(row.category || '').trim() || 'other',
     origAmountUsd: parseAmount(row.orig_amount_usd),
     fxRate: parseAmount(row.fx_rate),
+    txnAt: String(row.txn_at || ''),
+    familyAccountId: row.family_account_id == null ? '' : String(row.family_account_id),
+    slot: row.slot_no == null ? null : Number(row.slot_no),
+    fxQuotedAt: String(row.fx_quoted_at || ''),
+    fxSource: String(row.fx_source || ''),
+    fxEvidence: String(row.fx_evidence || ''),
+    transferGroup: String(row.transfer_group || ''),
   }
 }
 
@@ -394,14 +406,7 @@ export function paymentAccountName(account) {
 }
 
 function currentBalance(account, transactions) {
-  const mine = (transactions || []).filter((row) => row.accountId === account.id)
-  const dated = mine.filter((row) => row.date && row.balance != null).sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
-  if (dated.length) return dated.at(-1).balance
-  if (account.openingBalance != null) {
-    const flow = mine.reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
-    return account.openingBalance + flow
-  }
-  return null
+  return accountClosingBalance(account, transactions)
 }
 
 // Money accounts VE already stores for taking payment. Rows come only from
@@ -625,6 +630,7 @@ export function buildWorkspace(sources, today = todayIso()) {
       bankTransactions: bankTxnSource.access,
     },
     accounts,
+    accountAgents: [...agents].map(([id, name]) => ({ id, name })),
     activeAccounts,
     inactiveAccounts,
     customers,

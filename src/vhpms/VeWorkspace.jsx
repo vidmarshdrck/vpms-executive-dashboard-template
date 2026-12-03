@@ -5,12 +5,13 @@ import SlideTabs from './SlideTabs.jsx'
 import { PageFooter } from './Donut.jsx'
 import { VeFormat } from './veFormat.js'
 import { ColumnLabel } from './icons.jsx'
-import { categoryLabel, formatMoney } from './bankBudget.js'
+import { categoryLabel, formatMoney, formatRate } from './bankBudget.js'
 import { StandardMarketing, StandardOverview } from './businessPanels.jsx'
 import { glanceFromVe } from './businessSources.js'
 import { useReportingPeriod } from './TimeframePopover.jsx'
 import { periodBounds } from './reportingPeriod.js'
 import { accountLeaders, accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssociation } from './veDashboardMetrics.js'
+import { AddCustomer, AddFamilyAccount, AddFundTransaction, CategoryBudgets, PlannedPosts } from './VeActionForms.jsx'
 import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, moneySoFar, paymentAccounts, receivedInPeriod, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
@@ -481,7 +482,7 @@ function moneyLabel(account) {
   return account.currency === 'USD' ? formatMoney(account.balance, 'USD') : formatK(account.balance)
 }
 
-function Accounts({ model, token }) {
+function Accounts({ model, token, onCreated }) {
   const access = model.access.bankAccounts
   const readable = access === 'ok' || access === 'empty'
   const [newAccounts, setNewAccounts] = useState([])
@@ -503,6 +504,8 @@ function Accounts({ model, token }) {
       const result = await client.from('ve_bank_accounts').insert({ label, bank: values.bank, currency: values.currency, account_last4: String(values.account_last4 || '').trim() || null, opening_balance: values.opening_balance === '' ? null : Number(values.opening_balance) }).select('id,label,bank,currency,account_last4,opening_balance').single()
       if (result.error) { setProblem(`Could not add account: ${result.error.message}`); return }
       setNewAccounts((old) => [...old, { id: String(result.data.id), name: result.data.label, currency: result.data.currency, last4: result.data.account_last4, balance: result.data.opening_balance == null ? null : Number(result.data.opening_balance) }])
+      await onCreated()
+      setNewAccounts([])
       setAdding(false)
     } catch (error) { setProblem(`Could not add account: ${error.message}`) } finally { setSaving(false) }
   }
@@ -553,7 +556,7 @@ function Funds({ model }) {
   const expensesReadable = model.access.expenses === 'ok' || model.access.expenses === 'empty'
   const bankReadable = model.access.bankTransactions === 'ok' || model.access.bankTransactions === 'empty'
   const bankAccounts = new Map(model.bankAccounts.map((account) => [account.id, account]))
-  const bankMovements = bankReadable ? model.bankTransactions.map((row) => ({ id: `bank-${row.id}`, date: row.date, description: row.description || row.reference || 'Bank transaction', direction: row.amount >= 0 ? 'in' : 'out', amount: Math.abs(row.amount), currency: bankAccounts.get(row.accountId)?.currency || 'ZMW', source: 'Bank' })) : []
+  const bankMovements = bankReadable ? model.bankTransactions.map((row) => ({ id: `bank-${row.id}`, date: row.date, description: row.description || row.reference || 'Bank transaction', direction: row.amount >= 0 ? 'in' : 'out', amount: Math.abs(row.amount), currency: bankAccounts.get(row.accountId)?.currency || 'ZMW', source: 'Bank', familyAccountId: row.familyAccountId, slot: row.slot, fxRate: row.fxRate, fxSource: row.fxSource, fxEvidence: row.fxEvidence, fxQuotedAt: row.fxQuotedAt })) : []
   const movements = [...fundMovements(ordersReadable ? model.income : [], expensesReadable ? model.expenses : []).map((row) => ({ ...row, source: row.direction === 'in' ? 'Order' : 'Expense' })), ...bankMovements]
   const groups = fundsGrouped(fundsInPeriod(movements, period))
   const allRows = groups.flatMap((month) => month.dates.flatMap((day) => day.rows))
@@ -572,6 +575,7 @@ function Funds({ model }) {
         { key: 'source', label: 'Source', cell: (row) => row.source },
         { key: 'direction', label: 'Flow', cell: (row) => row.direction === 'in' ? 'Income' : 'Expense' },
         { key: 'family', label: 'Family / slot', cell: (row) => transactionAssociation(row, model.accounts) },
+        { key: 'fx', label: 'FX quote', cell: (row) => row.fxSource ? `${row.fxSource} · ${formatRate(row.fxRate)} · ${row.fxQuotedAt || ''} · ${row.fxEvidence || ''}` : '—' },
         { key: 'amount', label: 'Amount', className: 'num', cell: (row) => row.currency === 'USD' ? formatMoney((row.direction === 'in' ? 1 : -1) * row.amount, 'USD') : formatK((row.direction === 'in' ? 1 : -1) * row.amount) },
       ]} /></Panel> : null}
       {view === 'Calendar' && groups.length ? groups.map((month) => (
@@ -582,7 +586,7 @@ function Funds({ model }) {
               <h4>{paymentDate(day.date)}</h4>
               {day.rows.map((row) => (
                 <div key={row.id} className="ve-move">
-                  <div><strong>{row.description}</strong><p className="stat-desc">{row.source} · {transactionAssociation(row, model.accounts)}</p></div>
+                  <div><strong>{row.description}</strong><p className="stat-desc">{row.source} · {transactionAssociation(row, model.accounts)}</p>{row.fxSource && <p className="stat-desc">{row.fxSource} · {formatRate(row.fxRate)} · {row.fxEvidence}</p>}</div>
                   <span className={row.direction === 'in' ? 'num ve-in' : 'num'}>{row.currency === 'USD' ? formatMoney((row.direction === 'in' ? 1 : -1) * row.amount, 'USD') : row.direction === 'in' ? `+${formatK(row.amount)}` : formatK(-row.amount)}</span>
                 </div>
               ))}
@@ -661,6 +665,12 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
   const [remote, setRemote] = useState(null)
   const [remoteToken, setRemoteToken] = useState('')
   const [failureToken, setFailureToken] = useState('')
+  const refresh = useCallback(async () => {
+    if (!token || model != null) return
+    const run = loadWorkspace || ((accessToken) => fetchVeWorkspace({ token: accessToken, today: clock, env: import.meta.env }))
+    const next = await run(token)
+    setRemote(next); setRemoteToken(token); setFailureToken('')
+  }, [token, model, loadWorkspace, clock])
   useEffect(() => {
     if (model != null || !token) return undefined
     let cancelled = false
@@ -674,20 +684,20 @@ export default function VeWorkspace({ token = '', model = null, today, loadWorks
   const failed = Boolean(token) && failureToken === token && !loaded
   const view = model || loaded || (failed ? buildWorkspace(emptySources('error'), clock) : (!token ? buildWorkspace(emptySources('signed-out'), clock) : null))
   if (!view) return <VeFormat><div className="wrap biz ve-pages"><p className="empty" role="status">{COPY.loading}</p><PageFooter /></div></VeFormat>
-  return <VeFormat><VePages view={view} token={token} /></VeFormat>
+  return <VeFormat><VePages view={view} token={token} onCreated={refresh} /></VeFormat>
 }
 
-function VePages({ view, token }) {
+function VePages({ view, token, onCreated }) {
   return (
     <div className="wrap biz ve-pages">
       <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']}>
         <div><Overview model={view} /></div>
-        <div><Customers model={view} /></div>
-        <div><FamilyAccounts model={view} /></div>
-        <div><Funds model={view} /></div>
-        <div><Accounts model={view} token={token} /></div>
-        <div><Budget model={view} /></div>
-        <div><Marketing model={view} /></div>
+        <div><Customers model={view} /><AddCustomer token={token} model={view} onCreated={onCreated} /></div>
+        <div><FamilyAccounts model={view} /><AddFamilyAccount token={token} model={view} onCreated={onCreated} /></div>
+        <div><Funds model={view} /><AddFundTransaction token={token} model={view} onCreated={onCreated} /></div>
+        <div><Accounts model={view} token={token} onCreated={onCreated} /></div>
+        <div><Budget model={view} /><CategoryBudgets token={token} model={view} onCreated={onCreated} /></div>
+        <div><Marketing model={view} /><PlannedPosts token={token} model={view} onCreated={onCreated} /></div>
       </SlideTabs>
       <PageFooter />
     </div>

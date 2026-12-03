@@ -67,6 +67,7 @@ const model = buildWorkspace({
     rows: [
       { id: 1, date: '2026-12-01', channel: 'Meta', campaign: 'December renewals', hook_used: 'Renew before Friday', cta_used: 'Pay now' },
       { id: 2, date: '2026-11-01', channel: 'WhatsApp', campaign: 'Slot openings', hook_used: 'Two Netflix slots open', cta_used: 'Reply JOIN' },
+      { id: 3, date: '2026-11-20', scheduled_at: '2026-11-20T10:00:00Z', channel: 'Instagram', campaign: 'Family slots', hook_used: 'Join a shared plan', post_format: 'Reel', publication_status: 'planned' },
     ],
   },
   marketingSpend: {
@@ -92,6 +93,7 @@ const model = buildWorkspace({
       { id: 'acct-zmw', label: 'FNB current (ZMW)', bank: 'FNB Zambia', currency: 'ZMW', account_last4: '4242', opening_balance: 1500 },
       { id: 'acct-mtn', label: 'MTN mobile money', bank: 'MTN', currency: 'ZMW', account_last4: '4412', opening_balance: 250 },
       { id: 'acct-airtel', label: 'Airtel money', bank: 'Airtel', currency: 'ZMW', account_last4: '77819012', opening_balance: 80 },
+      { id: 'acct-usd', label: 'First Capital Bank Dollar', bank: 'First Capital Bank', currency: 'USD', account_last4: '1907', opening_balance: 60 },
     ],
   },
   bankTransactions: {
@@ -99,13 +101,19 @@ const model = buildWorkspace({
     rows: [
       { id: 1, account_id: 'acct-zmw', txn_date: '2026-10-15', description: 'NETFLIX.COM', reference: 'NF-0', amount: -399.75, balance: 1800, category: 've_provider_subscription', orig_amount_usd: 15.99, fx_rate: 25 },
       { id: 2, account_id: 'acct-zmw', txn_date: '2026-10-16', description: 'APPLE.COM/BILL', reference: 'AP-0', amount: -249.75, balance: 1550.25, category: 've_provider_subscription', orig_amount_usd: 9.99, fx_rate: 25 },
-      { id: 3, account_id: 'acct-zmw', txn_date: '2026-11-02', description: 'NETFLIX.COM', reference: 'NF-1', amount: -399.75, balance: 1150.5, category: 've_provider_subscription', orig_amount_usd: 15.99, fx_rate: 25 },
+      { id: 3, account_id: 'acct-zmw', txn_date: '2026-11-02', description: 'NETFLIX.COM', reference: 'NF-1', amount: -399.75, balance: 1150.5, category: 've_provider_subscription', orig_amount_usd: 15.99, fx_rate: 25, family_account_id: '12', slot_no: 1 },
       { id: 4, account_id: 'acct-zmw', txn_date: '2026-11-03', description: 'APPLE.COM/BILL', reference: 'AP-1', amount: -249.75, balance: 900.75, category: 've_provider_subscription', orig_amount_usd: 9.99, fx_rate: 25 },
       { id: 5, account_id: 'acct-zmw', txn_date: '2026-11-04', description: 'STARLINK', reference: 'SL-1', amount: -800, balance: 100.75, category: 've_provider_subscription', orig_amount_usd: null, fx_rate: null },
       { id: 6, account_id: 'acct-zmw', txn_date: '2026-11-05', description: 'Transfer from savings', reference: 'IN-1', amount: 500, balance: 600.75, category: 'transfer_in', orig_amount_usd: null, fx_rate: null },
+      { id: 7, account_id: 'acct-usd', txn_date: '2026-11-06', description: 'Dollar transfer', reference: 'USD-1', amount: 12, balance: 72, category: 'transfer_in', orig_amount_usd: 12, fx_rate: 25 },
     ],
   },
 }, TODAY)
+model.preview = true
+model.budgets = [
+  { id: 'sample-budget-1', month: '2026-11-01', category: 've_provider_subscription', actual_source: 'bank', planned_zmw: 1500 },
+  { id: 'sample-budget-2', month: '2026-11-01', category: 'Airtime', actual_source: 'expenses', planned_zmw: 100 },
+]
 
 const vaiModel = buildAdapterModel('vai', {
   [`finance.invoices.${CORE_BUSINESS_IDS.vai}`]: { access: 'ok', rows: [{ id: 'i1', invoice_number: 'VAI-14', client_name: 'Acme Mining', issue_date: '2026-11-02', due_date: '2026-11-20', total: '2500.00', status: 'sent' }, { id: 'i2', invoice_number: 'VAI-15', client_name: 'Kafue Grid', issue_date: '2026-10-12', due_date: '2026-10-30', total: '1800.00', status: 'paid' }], message: '' },
@@ -155,7 +163,7 @@ export function Harness() {
     ? createElement(ProfilePage, { user, onLogout: () => {} })
     : view === 'activities'
     ? createElement(ActivitiesBoard, { state: activities, composing, onChange: setActivities })
-    : createElement(VeWorkspace, { business, model, today: TODAY }))
+    : createElement(VeWorkspace, { business, model, today: TODAY, token: 'preview' }))
 }
 
 createRoot(document.getElementById('root')).render(createElement(Harness))

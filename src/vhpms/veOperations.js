@@ -1,0 +1,146 @@
+import { createVeClient } from './veData.js'
+
+const MEDIA_BUCKET = 've-post-media'
+const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime'])
+
+function clientFor(token, env = import.meta.env) {
+  const client = createVeClient(env, token)
+  if (!client) throw new Error('Sign in to save VE records.')
+  return client
+}
+
+function required(value, label) {
+  const text = String(value ?? '').trim()
+  if (!text) throw new Error(`${label} is required.`)
+  return text
+}
+
+function positive(value, label) {
+  const number = Number(value)
+  if (!Number.isFinite(number) || number <= 0) throw new Error(`${label} must be greater than zero.`)
+  return number
+}
+
+function isoTime(value, label) {
+  const date = new Date(required(value, label))
+  if (Number.isNaN(date.getTime())) throw new Error(`${label} is invalid.`)
+  return date.toISOString()
+}
+
+async function insert(client, table, row) {
+  const result = await client.from(table).insert(row).select().single()
+  if (result.error) throw new Error(`Could not save ${table}: ${result.error.message}`)
+  return result.data
+}
+
+export function transferUsd(amountZmw, sellRate) {
+  const amount = Number(amountZmw)
+  const rate = Number(sellRate)
+  return amount > 0 && rate > 0 ? Math.round(amount / rate * 100) / 100 : null
+}
+
+export function fundRows(input, accounts) {
+  const account = (accounts || []).find((row) => String(row.id) === String(input.account_id))
+  if (!account) throw new Error('Choose an existing source fund account.')
+  const amount = positive(input.amount, 'Amount')
+  const at = isoTime(input.occurred_at, 'Transaction time')
+  const family = String(input.family_account_id || '').trim() || null
+  const slot = input.slot_no ? Number(input.slot_no) : null
+  if (slot != null && (!family || !Number.isInteger(slot) || slot < 1 || slot > 5)) throw new Error('Choose a family account and a slot from 1 to 5.')
+  const description = required(input.description, 'Description')
+  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, family_account_id: family, slot_no: slot }
+  const direction = required(input.direction, 'Flow')
+  if (direction !== 'transfer') {
+    if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
+    return [{ ...base, account_id: account.id, amount: direction === 'income' ? amount : -amount, category: required(input.category, 'Category') }]
+  }
+  const destination = (accounts || []).find((row) => String(row.id) === String(input.to_account_id))
+  if (!destination || String(destination.id) === String(account.id)) throw new Error('Choose a different destination account.')
+  let received = amount
+  let quote = {}
+  if (account.currency !== destination.currency) {
+    if (account.currency !== 'ZMW' || destination.currency !== 'USD') throw new Error('Only ZMW to USD transfers can use currency conversion.')
+    const rate = positive(input.fx_rate, 'First Capital Bank USD sell rate')
+    const quotedAt = isoTime(input.fx_quoted_at, 'FCB quote time')
+    if (String(input.fx_quoted_at).slice(0, 10) !== String(input.occurred_at).slice(0, 10)) throw new Error('The FCB quote must be from the transaction date.')
+    received = transferUsd(amount, rate)
+    quote = { fx_rate: rate, fx_quoted_at: quotedAt, fx_source: 'First Capital Bank Zambia · USD sell', fx_evidence: required(input.fx_evidence, 'FCB quote or receipt reference') }
+  }
+  const group = crypto.randomUUID()
+  return [
+    { ...base, account_id: account.id, amount: -amount, category: 'internal_transfer_out', transfer_group: group, ...quote },
+    { ...base, account_id: destination.id, amount: received, category: 'transfer_in', transfer_group: group, orig_amount_usd: destination.currency === 'USD' ? received : null, ...quote },
+  ]
+}
+
+export async function addCustomer(token, input, env) {
+  return insert(clientFor(token, env), 'customers', {
+    cid: crypto.randomUUID(), name: required(input.name, 'Name'), phone: String(input.phone || '').trim() || null,
+    products: input.product ? [String(input.product)] : [], status: String(input.status || 'CONNECTED'),
+    due_date: input.due_date || null,
+  })
+}
+
+export async function addFamilyAccount(token, input, env) {
+  const slots = Number(input.slots_total)
+  if (!Number.isInteger(slots) || slots < 1 || slots > 5) throw new Error('Slots must be a whole number from 1 to 5.')
+  return insert(clientFor(token, env), 'family_accounts', {
+    aaid: required(input.aaid, 'Account owner'), product: required(input.product, 'Product'), due_date: input.due_date || null,
+    paid_status: 'Unpaid', slots_total: slots, slots_taken: 0,
+  })
+}
+
+export async function addFundTransaction(token, input, accounts, env) {
+  const rows = fundRows(input, accounts)
+  const result = await clientFor(token, env).from('ve_bank_transactions').insert(rows).select('id')
+  if (result.error) throw new Error(`Could not save transaction: ${result.error.message}`)
+  return result.data
+}
+
+export async function loadBudgets(token, env) {
+  const result = await clientFor(token, env).from('ve_budgets').select('id,month,category,actual_source,planned_zmw').order('month', { ascending: false })
+  if (result.error) throw new Error(`Could not load budgets: ${result.error.message}`)
+  return result.data || []
+}
+
+export async function addBudget(token, input, env) {
+  return insert(clientFor(token, env), 've_budgets', {
+    month: `${required(input.month, 'Month').slice(0, 7)}-01`,
+    category: required(input.category, 'Category'), actual_source: required(input.actual_source, 'Spending source'),
+    planned_zmw: positive(input.planned_zmw, 'Budget amount'),
+  })
+}
+
+export async function addPlannedPost(token, input, file, env) {
+  const format = required(input.post_format, 'Format')
+  if (!['Story', 'Reel', 'Post'].includes(format)) throw new Error('Choose Story, Reel, or Post.')
+  if (['Story', 'Reel'].includes(format) && !file) throw new Error('Attach a photo or video for a story or reel.')
+  if (file && (!MEDIA_TYPES.has(file.type) || file.size > 104857600)) throw new Error('Attach a JPG, PNG, WebP, MP4 or MOV file up to 100 MB.')
+  const client = clientFor(token, env)
+  const scheduledAt = isoTime(input.scheduled_at, 'Scheduled time')
+  let path = null
+  if (file) {
+    const userResult = await client.auth.getUser()
+    const userId = userResult.data?.user?.id
+    if (userResult.error || !userId) throw new Error('Your sign-in session could not be verified for media upload.')
+    path = `${userId}/${crypto.randomUUID()}-${file.name.replace(/[^a-z0-9._-]/gi, '_')}`
+    const uploaded = await client.storage.from(MEDIA_BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+    if (uploaded.error) throw new Error(`Could not upload media: ${uploaded.error.message}`)
+  }
+  try {
+    return await insert(client, 'marketing', {
+      date: String(input.scheduled_at).slice(0, 10), scheduled_at: scheduledAt, channel: required(input.channel, 'Channel'),
+      campaign: required(input.campaign, 'Campaign'), hook_used: String(input.caption || '').trim(),
+      post_format: format, publication_status: 'planned', media_path: path,
+    })
+  } catch (error) {
+    if (path) await client.storage.from(MEDIA_BUCKET).remove([path])
+    throw error
+  }
+}
+
+export async function signedPostMediaUrl(token, path, env) {
+  if (!path) return ''
+  const result = await clientFor(token, env).storage.from(MEDIA_BUCKET).createSignedUrl(path, 3600)
+  return result.error ? '' : result.data?.signedUrl || ''
+}

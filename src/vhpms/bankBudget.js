@@ -293,15 +293,21 @@ function inDateBounds(date, bounds) {
   return true
 }
 
-function closingBalance(account, transactions, end) {
-  const mine = (transactions || []).filter((txn) => txn.accountId === account.id && asNumber(txn.balance) != null && txn.date && (!end || txn.date <= end)).sort(compareTxn)
-  return mine.length ? asNumber(mine.at(-1).balance) : asNumber(account.openingBalance)
+export function accountClosingBalance(account, transactions, end) {
+  const mine = (transactions || []).filter((txn) => txn.accountId === account.id && txn.date && (!end || txn.date <= end)).sort(compareTxn)
+  let balance = asNumber(account.openingBalance)
+  for (const txn of mine) {
+    const recorded = asNumber(txn.balance)
+    if (recorded != null) balance = recorded
+    else if (balance != null) balance = roundTo(balance + (asNumber(txn.amount) ?? 0), 2)
+  }
+  return balance
 }
 
 export function closingBalances(accounts, transactions, end) {
   const totals = new Map()
   for (const account of accounts || []) {
-    const balance = closingBalance(account, transactions, end)
+    const balance = accountClosingBalance(account, transactions, end)
     if (balance == null) continue
     const currency = account.currency || 'ZMW'
     totals.set(currency, roundTo((totals.get(currency) || 0) + balance, 2))
@@ -311,7 +317,7 @@ export function closingBalances(accounts, transactions, end) {
 
 export function balancesByAccount(accounts, transactions, end) {
   return (accounts || []).flatMap((account) => {
-    const amount = closingBalance(account, transactions, end)
+    const amount = accountClosingBalance(account, transactions, end)
     if (amount == null) return []
     return [{
       id: account.id,
@@ -327,8 +333,7 @@ export function balancesByAccount(accounts, transactions, end) {
 export function accountPeriod(account, transactions, month) {
   const range = month && typeof month === 'object' ? month : null
   const mine = (transactions || []).filter((txn) => txn.accountId === account.id).sort(compareTxn)
-  const withBalance = mine.filter((txn) => asNumber(txn.balance) != null && txn.date)
-  const current = withBalance.length ? asNumber(withBalance.at(-1).balance) : asNumber(account.openingBalance)
+  const current = accountClosingBalance(account, mine)
   const period = mine.filter((txn) => (range ? inDateBounds(txn.date, range) : month && String(txn.date || '').startsWith(`${month}-`)))
   return {
     current,

@@ -219,3 +219,17 @@
 .vh-app .ve-pages .ve-account-form label { display: grid; gap: 5px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
 .vh-app .ve-pages .ve-account-form :is(input, select) { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text-primary); font: inherit; }
 .vh-app .ve-pages .ve-form-error { color: #a51d21; font-weight: 600; }
+.vh-app .ve-pages .ve-action-card { margin: 16px 0; }
+.vh-app .ve-pages .ve-action-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.vh-app .ve-pages .ve-action-form label { display: grid; align-content: start; gap: 5px; min-width: 0; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.vh-app .ve-pages .ve-action-form :is(input,select,textarea) { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text-primary); font: inherit; }
+.vh-app .ve-pages .ve-action-form textarea { resize: vertical; }
+.vh-app .ve-pages .ve-action-wide,.vh-app .ve-pages .ve-action-note,.vh-app .ve-pages .ve-action-submit { grid-column: 1 / -1; }
+.vh-app .ve-pages .ve-action-submit { display: flex; justify-content: flex-end; }
+.vh-app .ve-pages .ve-action-note { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.vh-app .ve-pages .ve-category-budgets,.vh-app .ve-pages .ve-planned-posts { margin: 16px 0; }
+.vh-app .ve-pages .ve-category-budgets > .ve-action-card,.vh-app .ve-pages .ve-planned-posts > .ve-action-card { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+.vh-app .ve-pages .ve-entry-list { margin: 0; padding: 0; list-style: none; }
+.vh-app .ve-pages .ve-entry-list li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.vh-app .ve-pages .ve-entry-list li:last-child { border-bottom: 0; }
+@media (max-width: 600px) { .vh-app .ve-pages .ve-action-form { grid-template-columns: 1fr; } }
