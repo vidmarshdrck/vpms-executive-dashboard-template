@@ -1,5 +1,6 @@
 import { createElement, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createClient } from '@supabase/supabase-js'
 import Shell, { LoginScreen } from '../src/vhpms/Shell.jsx'
 import VeWorkspace from '../src/vhpms/VeWorkspace.jsx'
 import ProfilePage from '../src/vhpms/ProfilePage.jsx'
@@ -164,7 +165,7 @@ export function Harness() {
     budget(values) { setBudgets((rows) => [...rows, { id: crypto.randomUUID(), month: `${values.month}-01`, category: values.category, actual_source: values.actual_source, planned_zmw: Number(values.planned_zmw) }]) },
     post(values, file) { if (['Story', 'Reel'].includes(values.post_format) && !file) throw new Error('Attach a photo or video.'); changeTable('marketing', (rows) => [...rows, { id: crypto.randomUUID(), date: values.scheduled_at.slice(0, 10), scheduled_at: values.scheduled_at, channel: values.channel, campaign: values.campaign, hook_used: values.caption, post_format: values.post_format, publication_status: 'planned', media_path: file ? URL.createObjectURL(file) : null }]) },
   }
-  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your existing VPMS username and password. The preview uses sample records; edits here are temporary.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signIn(values.username, values.password); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, result.token); setAuth({ ...result.user, token: result.token }); setView('business') } finally { setLoginBusy(false) } } })
+  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your existing VPMS username and password. The preview uses sample records; edits here are temporary.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signIn(values.username, values.password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) }); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
   return createElement(Shell, {
     user: auth,
     view,
