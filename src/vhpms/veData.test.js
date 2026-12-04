@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { glanceFromVe } from './businessSources.js'
 import {
   AGENT_COLUMNS, BANK_ACCOUNT_COLUMNS, BANK_TXN_COLUMNS, CUSTOMER_COLUMNS, EXPENSE_COLUMNS, FAMILY_COLUMNS, MARKETING_COLUMNS, ORDER_COLUMNS, PRODUCT_COLUMNS, SPEND_COLUMNS,
-  COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber,
+  COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, ownerLifetimeValues, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber,
 } from './veData.js'
 
 const TODAY = '2026-11-08'
@@ -32,6 +32,42 @@ const accounts = [
   { fid: 8, product: 'Spotify', due_date: '2026-04-05', paid_status: 'Unpaid', slots_total: 5, slots_taken: 0, slot_1: 'C9' },
   { fid: 9, product: 'Apple Music', due_date: null, paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
 ]
+
+test('owner LTV combines product families and keeps historical linked payments after a slot is emptied', () => {
+  const model = buildWorkspace(sources({
+    familyAccounts: { access: 'ok', rows: [
+      { fid: 301, aaid: 'FV301', product: 'Netflix', slots_total: 5, slots_taken: 0 },
+      { fid: 302, aaid: 'FV301', product: 'Spotify', slots_total: 5, slots_taken: 0 },
+      { fid: 303, aaid: 'FV302', product: 'Netflix', slots_total: 5, slots_taken: 0 },
+    ] },
+    accountAgents: { access: 'ok', rows: [{ aaid: 'FV301', name: 'Owner A' }, { aaid: 'FV302', name: 'Owner B' }] },
+    orders: { access: 'ok', rows: [
+      { oid: 'O1', date: '2026-11-01', amount: 200, product: 'Netflix', family_account_id: 301, transaction_id: 'PAID-1' },
+      { oid: 'O2', date: '2026-11-02', amount: 110, product: 'Spotify', family_account_id: 302, transaction_id: 'PAID-2' },
+      { oid: 'O3', date: '2026-11-02', amount: 80, product: 'Netflix', transaction_id: 'UNLINKED' },
+    ] },
+    bankAccounts: { access: 'ok', rows: [{ id: 'bank', currency: 'ZMW' }] },
+    bankTransactions: { access: 'ok', rows: [
+      { id: 1, account_id: 'bank', txn_date: '2026-11-01', amount: 200, reference: 'PAID-1', family_account_id: 301 },
+    ] },
+  }), TODAY)
+  assert.deepEqual(model.accounts.map((row) => [row.id, row.agentId, row.ownerLtv]), [
+    ['301', 'FV301', 310], ['302', 'FV301', 310], ['303', 'FV302', null],
+  ])
+  assert.equal(model.accounts[0].members.length, 0)
+})
+
+test('owner LTV only attributes an untagged bank payment when its matching family owner is unambiguous', () => {
+  const owners = [{ id: '301', agentId: 'FV301' }, { id: '302', agentId: 'FV301' }, { id: '303', agentId: 'FV302' }]
+  const bank = [{ amount: 290, reference: 'COMBO', date: '2026-11-02' }, { amount: 100, reference: 'SHARED', date: '2026-11-02' }]
+  const source = [
+    { amount: 180, familyAccountId: '301', reference: 'COMBO', date: '2026-11-02' },
+    { amount: 110, familyAccountId: '302', reference: 'COMBO', date: '2026-11-02' },
+    { amount: 50, familyAccountId: '301', reference: 'SHARED', date: '2026-11-02' },
+    { amount: 50, familyAccountId: '303', reference: 'SHARED', date: '2026-11-02' },
+  ]
+  assert.deepEqual([...ownerLifetimeValues(owners, bank, source)], [['FV301', 290]])
+})
 
 test('family accounts map connected names and leave email blank when none is stored', () => {
   const model = buildWorkspace(sources({

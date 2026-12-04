@@ -128,7 +128,7 @@ test('family slot editor offers only same-product transfers and a remove action'
   const otherNetflix = { ...account, id: '9', ownerCode: 'FV9', owner: 'Other owner', members: [], slotsTaken: 0 }
   const html = renderToStaticMarkup(createElement(FamilyModal, { account, accounts: [...model.accounts, otherNetflix], onMove: () => {}, onClose: () => {} }))
   assert.match(html, /Transfer Amara Banda to another Netflix account/)
-  assert.match(html, /Family FV9 · Other owner · Netflix/)
+  assert.match(html, /Family 9 · Other owner · Netflix/)
   assert.doesNotMatch(html, /<option[^>]*>[^<]*Spotify/)
   assert.match(html, /title="Remove from all family accounts and mark Disconnected"/)
 })
@@ -197,7 +197,7 @@ test('the VE pages render mapped records', () => {
   }))
   assert.match(dialog, /role="dialog"/)
   assert.match(dialog, /family-modal-title/)
-  assert.match(dialog, /Owner · Amara Banda · 2 of 5 slots/)
+  assert.match(dialog, /Family ID 7 · Owner Amara Banda · 2 of 5 slots/)
   assert.match(dialog, /Lombe Phiri/)
   assert.match(dialog, /No payment recorded/)
   assert.match(dialog, /8 Mar 2027/)

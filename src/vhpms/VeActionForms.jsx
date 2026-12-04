@@ -3,6 +3,7 @@ import { addBudget, addCustomer, addFamilyAccount, addFundTransaction, addPlanne
 import VeDialog from './VeDialog.jsx'
 import { toLocalInput } from './veLocalTime.js'
 import { matchCustomerPayment } from './veCustomerPayments.js'
+import { findOwnerByNameOrEmail } from './veOwnerMatch.js'
 
 function ActionForm({ title, description, open, onClose, onSave, children }) {
   const [busy, setBusy] = useState(false)
@@ -39,13 +40,14 @@ export function AddCustomer({ token, model, onCreated, open, onClose, previewAct
 
 export function AddFamilyAccount({ token, model, onCreated, open, onClose, previewActions }) {
   const [ownerName, setOwnerName] = useState('')
+  const [ownerEmail, setOwnerEmail] = useState('')
   if (!token) return null
-  const owner = (model.accountAgents || []).find((item) => item.name.trim().toLocaleLowerCase() === ownerName.trim().toLocaleLowerCase())
-  return <ActionForm title="Family account" open={open} onClose={() => { setOwnerName(''); onClose() }} onSave={async (values) => { if (previewActions) await previewActions.family(values); else await addFamilyAccount(token, values); await onCreated() }}>
-    <label className="ve-action-wide">Owner name<input name="owner_name" list="ve-owner-names" required autoComplete="off" value={ownerName} onChange={(event) => setOwnerName(event.target.value)} placeholder="Start typing an owner name" /><datalist id="ve-owner-names">{(model.accountAgents || []).map((item) => <option key={item.id} value={item.name} />)}</datalist></label>
-    {ownerName.trim() && <p className="ve-action-note" role="status">{owner ? `Add another product for ${owner.name} · ID ${owner.id.replace(/^FV/i, '')}` : `Create new owner “${ownerName.trim()}” with the contact details below.`}</p>}
+  const owner = findOwnerByNameOrEmail(model.accountAgents, ownerName, ownerEmail)
+  return <ActionForm title="Family account" open={open} onClose={() => { setOwnerName(''); setOwnerEmail(''); onClose() }} onSave={async (values) => { if (previewActions) await previewActions.family(values); else await addFamilyAccount(token, values); await onCreated() }}>
+    <label className="ve-action-wide">Owner name<input name="owner_name" list="ve-owner-names" required autoComplete="off" value={ownerName} onChange={(event) => { const name = event.target.value; setOwnerName(name); setOwnerEmail(findOwnerByNameOrEmail(model.accountAgents, name, '')?.email || '') }} placeholder="Start typing an owner name" /><datalist id="ve-owner-names">{(model.accountAgents || []).map((item) => <option key={item.id} value={item.name} />)}</datalist></label>
+    {ownerName.trim() && <p className="ve-action-note" role="status">{owner ? `Add another product for ${owner.name} · Owner ID ${owner.id}. This product gets its own family ID.` : `Create new owner “${ownerName.trim()}” with the contact details below.`}</p>}
     <label>Owner phone<input key={owner?.id || 'new'} name="owner_phone" type="tel" defaultValue={owner?.phone || ''} /></label>
-    <label>Owner email<input key={owner?.id || 'new'} name="email" type="email" defaultValue={owner?.email || ''} placeholder="name@gmail.com" /></label>
+    <label>Owner email<input name="email" type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="name@gmail.com" /></label>
     <label>Product<select name="product" required><option value="">Choose product</option>{model.products.filter((item) => item.active).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></label>
     <label>Due date<input name="due_date" type="date" defaultValue={model.today} /></label>
     <label>Slots<input name="slots_total" type="number" min="1" max="5" step="1" defaultValue="5" required /></label>
@@ -75,7 +77,7 @@ export function FundTransactionFields({ model, initial = {}, lockedDirection = f
     {direction !== 'transfer' && <label>Months covered<input name="months_paid" type="number" min="1" max="36" step="1" required defaultValue={initial.monthsPaid ?? 1} /></label>}
     <label>Transaction time<input name="occurred_at" type="datetime-local" required defaultValue={initial.occurredAt || toLocalInput()} /></label>
     <label className="ve-action-wide">Transaction ID<input name="reference" required defaultValue={initial.reference || ''} placeholder="Enter receipt ID, or Cash" /></label>
-    {direction !== 'transfer' && <><label>Family account<select name="family_account_id" value={familyId} onChange={(event) => setFamilyId(event.target.value)}><option value="">General · no family account</option>{model.accounts.map((item) => <option key={item.id} value={item.id}>ID {item.ownerCode} · {item.owner} · {item.plan}</option>)}</select></label>
+    {direction !== 'transfer' && <><label>Family account<select name="family_account_id" value={familyId} onChange={(event) => setFamilyId(event.target.value)}><option value="">General · no family account</option>{model.accounts.map((item) => <option key={item.id} value={item.id}>ID {item.id} · {item.owner} · {item.plan}</option>)}</select></label>
     <label>Available slot<select name="slot_no" defaultValue={initial.slot || ''} disabled={!familyId}><option value="">No slot</option>{slots.map((slot) => <option key={slot} value={slot}>Slot {slot}</option>)}</select></label></>}
     {needsQuote && <><label>FCB USD sell rate · ZMW per USD<input name="fx_rate" type="number" min="0.0001" step="0.0001" required defaultValue={initial.fxRate || ''} /></label><label>FCB quote time<input name="fx_quoted_at" type="datetime-local" required defaultValue={toLocalInput(initial.fxQuotedAt)} /></label><label className="ve-action-wide">FCB quote or receipt reference<input name="fx_evidence" required defaultValue={initial.fxEvidence || ''} /></label></>}
   </>

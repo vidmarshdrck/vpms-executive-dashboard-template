@@ -215,7 +215,7 @@ export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, 
   const expenseRows = readable(access.expenses) ? (expenses || []).filter((row) => !expenseReferences.has(financeReference(row))) : []
   for (const row of ledger) {
     const amount = Math.abs(row.amount) * (currencies.get(row.accountId) === 'USD' ? row.fxRate : 1)
-    const movement = { id: `bank-${row.id}`, date: row.date, kind: row.amount > 0 ? 'income' : 'expense', title: row.description || row.category, category: row.category, amount, reference: row.reference }
+    const movement = { id: `bank-${row.id}`, date: row.date, kind: row.amount > 0 ? 'income' : 'expense', title: row.description || row.category, category: row.category, amount, reference: row.reference, familyAccountId: row.familyAccountId }
     if (row.amount > 0) incomeRows.push(movement)
     else expenseRows.push(movement)
   }
@@ -224,6 +224,23 @@ export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, 
     incomeReadable: readable(access.orders) || bankReadable,
     expenseReadable: readable(access.expenses) || bankReadable,
   }
+}
+
+export function ownerLifetimeValues(accounts, incomeRows, sourceIncome = []) {
+  const familyOwner = new Map((accounts || []).map((account) => [String(account.id), account.agentId || `family:${account.id}`]))
+  const totals = new Map()
+  for (const payment of incomeRows || []) {
+    if (!(Number(payment.amount) > 0)) continue
+    let owner = familyOwner.get(String(payment.familyAccountId || ''))
+    if (!owner && payment.reference) {
+      const matchingOwners = new Set((sourceIncome || [])
+        .filter((row) => financeReference(row) === financeReference(payment) && row.familyAccountId)
+        .map((row) => familyOwner.get(String(row.familyAccountId))).filter(Boolean))
+      if (matchingOwners.size === 1) owner = [...matchingOwners][0]
+    }
+    if (owner) totals.set(owner, Math.round(((totals.get(owner) || 0) + Number(payment.amount)) * 100) / 100)
+  }
+  return totals
 }
 
 export function latestPayments(orders) {
@@ -674,6 +691,8 @@ export function buildWorkspace(sources, today = todayIso()) {
     orders: sources.orders.access, expenses: sources.expenses.access,
     bankTransactions: bankTxnSource.access, bankAccounts: bankSource.access,
   })
+  const ownerLtv = ownerLifetimeValues(accounts, financeRows.incomeRows, income)
+  for (const account of accounts) account.ownerLtv = ownerLtv.get(account.agentId || `family:${account.id}`) ?? null
   const bankById = new Map(bankTransactions.map((row) => [row.id, row]))
   for (const customer of customers) {
     const payment = bankById.get(customer.paymentBankTransactionId)

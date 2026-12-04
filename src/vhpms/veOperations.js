@@ -1,4 +1,5 @@
 import { createVeClient } from './veData.js'
+import { findOwnerByNameOrEmail } from './veOwnerMatch.js'
 import { matchCustomerPayment, matchPlanExpense } from './veCustomerPayments.js'
 
 const MEDIA_BUCKET = 've-post-media'
@@ -109,7 +110,7 @@ export async function addFamilyAccount(token, input, env) {
   const ownerName = required(input.owner_name, 'Account owner name')
   const existing = await client.from('account_agents').select('aaid,name,email,phone')
   if (existing.error) throw new Error(`Could not look up account owners: ${existing.error.message}`)
-  const match = (existing.data || []).find((row) => String(row.name || '').trim().toLocaleLowerCase() === ownerName.toLocaleLowerCase())
+  const match = findOwnerByNameOrEmail(existing.data || [], ownerName, input.email)
   let ownerId = match?.aaid || ''
   if (!ownerId) {
     const used = new Set((existing.data || []).map((row) => String(row.aaid || '').toUpperCase()))
