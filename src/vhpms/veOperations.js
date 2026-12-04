@@ -296,13 +296,8 @@ export function updateFamilyActivity(token, id, activity, env) {
   return updateOne(token, 'family_accounts', 'fid', id, { activity_status: activity }, env)
 }
 
-export async function updateProductActive(token, id, active, env) {
+export function updateProductActive(token, id, active, env) {
   if (typeof active !== 'boolean') throw new Error('Choose Active or Disabled.')
-  if (active) {
-    const result = await clientFor(token, env).schema('ve').from('products').select('activation_bank_transaction_id').eq('id', id).single()
-    if (result.error) throw new Error(`Could not check plan payment: ${result.error.message}`)
-    if (!result.data?.activation_bank_transaction_id) throw new Error('Add an expense transaction ID in the plan editor before activating it.')
-  }
   return updateOne(token, 'products', 'id', id, { is_active: active }, env, 've')
 }
 

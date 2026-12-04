@@ -120,6 +120,7 @@ test('family popup marks the selected customer and plan table shows monthly pric
   assert.match(page, /Minimum payment/)
   assert.match(page, /K 200\.00 · 2 months/)
   assert.match(page, /Price \/ 3 months/)
+  assert.match(page, /Status for Netflix: Active\. Click to change\./)
 })
 
 test('family slot editor offers only same-product transfers and a remove action', () => {

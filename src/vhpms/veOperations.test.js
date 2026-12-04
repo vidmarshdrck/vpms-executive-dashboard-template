@@ -1,9 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fundRows, transferUsd } from './veOperations.js'
+import { fundRows, transferUsd, updateProductActive } from './veOperations.js'
 import { accountClosingBalance } from './bankBudget.js'
 
 const accounts = [{ id: 'zmw', currency: 'ZMW' }, { id: 'usd', currency: 'USD' }]
+
+test('plan status writes Active and Disabled directly, even without an expense link', async () => {
+  const originalFetch = globalThis.fetch
+  const writes = []
+  globalThis.fetch = async (url, init) => {
+    writes.push({ url: String(url), method: init.method, schema: new Headers(init.headers).get('Content-Profile'), body: JSON.parse(init.body) })
+    return new Response(JSON.stringify([{ id: 'p1', is_active: writes.length === 1 }]), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const env = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' }
+    await updateProductActive('owner-token', 'p1', true, env)
+    await updateProductActive('owner-token', 'p1', false, env)
+    assert.deepEqual(writes.map((write) => [write.method, write.schema, write.body.is_active]), [['PATCH', 've', true], ['PATCH', 've', false]])
+    assert.ok(writes.every((write) => write.url.includes('/rest/v1/products?id=eq.p1')))
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
 
 test('a ZMW to USD transfer records two account legs and the transaction-time FCB quote', () => {
   const rows = fundRows({
