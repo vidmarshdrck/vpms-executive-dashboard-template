@@ -112,13 +112,16 @@ test('family popup marks the selected customer and plan table shows monthly pric
   const model = workspaceModel()
   model.products[0].price = 100
   model.products[0].months = 2
+  model.products.push({ id: 'p2', name: 'Super Duolingo', category: 'Education', slots: 5, price: 50, months: 3, active: true })
   const modal = renderToStaticMarkup(createElement(FamilyModal, { account: model.accounts[0], highlightCustomerId: 'C1', onClose: () => {} }))
   assert.match(modal, /ve-highlight-member/)
   assert.match(modal, /Amara Banda/)
   const page = renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY, token: 'preview' }))
   assert.match(page, /Price \/ month/)
-  assert.match(page, /Minimum payment/)
-  assert.match(page, /K 200\.00 · 2 months/)
+  assert.match(page, /<th class="num">Minimum 2 months<\/th>/)
+  assert.match(page, /<td class="num">K 200\.00<\/td>/)
+  assert.match(page, /<td>Super Duolingo<\/td>[\s\S]*?<td class="num">K 50\.00<\/td><td class="num">K 100\.00<\/td><td class="num">K 150\.00<\/td>/)
+  assert.doesNotMatch(page, /K 200\.00 · 2 months/)
   assert.match(page, /Price \/ 3 months/)
   assert.match(page, /Status for Netflix: Active\. Click to change\./)
 })
