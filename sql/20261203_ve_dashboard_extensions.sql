@@ -1,6 +1,72 @@
--- Extend VE's existing transactions and marketing records. The only new
--- record table is for monthly category budgets, which VE does not yet store.
+-- Revised after reviewing the supplied VE schema history. Run the read-only
+-- 20261204_ve_schema_preflight.sql first. This migration expects the final
+-- cid/oid/fid/aaid renames and existing VE bank and product tables. It does
+-- not drop or recreate customer, family, order, or expense records, disable
+-- RLS, or replace existing prices. All statements are one transaction.
 BEGIN;
+
+DO $$
+DECLARE
+  missing text;
+BEGIN
+  WITH expected(schema_name, table_name, base_columns) AS (
+    VALUES
+      ('public', 'customers', ARRAY['cid','name','phone','products','status','total_spent','due_date','date_joined']),
+      ('public', 'orders', ARRAY['oid','date','amount','product','months','cid','status']),
+      ('public', 'family_accounts', ARRAY['fid','aaid','product','due_date','paid_status','slots_total','slots_taken','slot_1','slot_2','slot_3','slot_4','slot_5']),
+      ('public', 'account_agents', ARRAY['aaid','name','phone','email']),
+      ('public', 'expenses', ARRAY['id','date','payee','amount','category','family_account_id','status']),
+      ('public', 'marketing', ARRAY['id','date','channel','campaign','content_type','hook_used','cta_used','amount','impressions','clicks','conversions','cac']),
+      ('public', 'marketing_spend', ARRAY['id','date','channel','campaign','amount','impressions','clicks','conversions','cac']),
+      ('public', 've_bank_accounts', ARRAY['id','label','bank','currency','account_last4','opening_balance','created_at']),
+      ('public', 've_bank_transactions', ARRAY['id','account_id','txn_date','description','reference','amount','balance','category','orig_amount_usd','fx_rate']),
+      ('ve', 'products', ARRAY['id','name','category','is_shared_plan','slots_per_account','default_months','price_zmw','is_active'])
+  ), required AS (
+    SELECT e.schema_name, e.table_name, unnest(e.base_columns) AS column_name FROM expected e
+  )
+  SELECT string_agg(format('%I.%I.%I', r.schema_name, r.table_name, r.column_name), ', ' ORDER BY r.schema_name, r.table_name, r.column_name)
+    INTO missing
+  FROM required r
+  LEFT JOIN information_schema.columns c ON c.table_schema = r.schema_name
+    AND c.table_name = r.table_name AND c.column_name = r.column_name
+  WHERE c.column_name IS NULL;
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'VE migration stopped before changes: missing base columns: %. Run 20261204_ve_schema_preflight.sql and reconcile these first.', missing;
+  END IF;
+  SELECT string_agg(n.nspname || '.' || c.relname, ', ' ORDER BY n.nspname, c.relname)
+    INTO missing
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE (n.nspname, c.relname) IN (
+    ('public','customers'), ('public','orders'), ('public','family_accounts'),
+    ('public','account_agents'), ('public','expenses'), ('public','marketing'),
+    ('public','marketing_spend'), ('public','ve_bank_accounts'),
+    ('public','ve_bank_transactions'), ('ve','products'))
+    AND NOT c.relrowsecurity;
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'VE migration stopped before changes: RLS is disabled on %. Review the RLS output from 20261204_ve_schema_preflight.sql.', missing;
+  END IF;
+  IF (SELECT a.atttypid FROM pg_attribute a
+      WHERE a.attrelid = 'public.family_accounts'::regclass AND a.attname = 'fid' AND NOT a.attisdropped)
+      NOT IN ('integer'::regtype, 'bigint'::regtype) THEN
+    RAISE EXCEPTION 'VE migration stopped: public.family_accounts.fid must be integer or bigint for family transfer operations.';
+  END IF;
+  IF (SELECT a.atttypid FROM pg_attribute a
+      WHERE a.attrelid = 'public.ve_bank_transactions'::regclass AND a.attname = 'id' AND NOT a.attisdropped)
+      NOT IN ('integer'::regtype, 'bigint'::regtype) THEN
+    RAISE EXCEPTION 'VE migration stopped: public.ve_bank_transactions.id must be integer or bigint for payment links.';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM (VALUES ('public','family_accounts','fid'),
+                         ('public','ve_bank_transactions','id'),
+                         ('ve','products','id')) AS r(schema_name, table_name, column_name)
+    JOIN information_schema.columns c ON c.table_schema = r.schema_name
+      AND c.table_name = r.table_name AND c.column_name = r.column_name
+    WHERE c.column_default IS NULL AND c.is_identity <> 'YES'
+  ) THEN
+    RAISE EXCEPTION 'VE migration stopped: a generated ID default is missing. Check the final result set in 20261204_ve_schema_preflight.sql.';
+  END IF;
+END;
+$$;
 
 ALTER TABLE public.customers
   ADD COLUMN IF NOT EXISTS nickname text,
@@ -56,17 +122,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS products_activation_bank_transaction_id_key
   ON ve.products (activation_bank_transaction_id)
   WHERE activation_bank_transaction_id IS NOT NULL;
 
--- Owner-specified monthly prices. The product remains editable after rollout.
-UPDATE ve.products
-SET price_zmw = CASE lower(trim(name))
-    WHEN 'netflix' THEN 100
-    WHEN 'spotify' THEN 55
-    WHEN 'apple music' THEN 55
-    WHEN 'prime video' THEN 70
-    WHEN 'super duolingo' THEN 50
-  END,
-  default_months = CASE WHEN lower(trim(name)) = 'super duolingo' THEN 3 ELSE 2 END
-WHERE lower(trim(name)) IN ('netflix', 'spotify', 'apple music', 'prime video', 'super duolingo');
+-- Preserve existing plan prices and minimum terms. They can be edited in VPMS.
+-- The legacy schema stored some transaction references under other names;
+-- fill only empty new fields so historical receipts remain searchable.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'orders' AND column_name = 'tid') THEN
+    EXECUTE 'UPDATE public.orders SET transaction_id = tid WHERE transaction_id IS NULL AND tid IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'expenses' AND column_name = 'fnb_transaction_ref') THEN
+    EXECUTE 'UPDATE public.expenses SET transaction_id = fnb_transaction_ref WHERE transaction_id IS NULL AND fnb_transaction_ref IS NOT NULL';
+  END IF;
+END;
+$$;
 
 -- Move or remove one current family member atomically. Historical payment
 -- records retain their original account and slot for audit purposes.

@@ -4,6 +4,18 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { fundRows } from '../src/vhpms/veOperations.js'
 
+test('VE migration rejects an earlier customer schema without changing it', async () => {
+  const db = new PGlite()
+  try {
+    await db.exec("CREATE TABLE public.customers (uid text PRIMARY KEY, name text); INSERT INTO public.customers VALUES ('LEGACY-C1', 'Existing customer')")
+    const sql = await readFile(new URL('./20261203_ve_dashboard_extensions.sql', import.meta.url), 'utf8')
+    await assert.rejects(db.exec(sql), /missing base columns/)
+    await db.exec('ROLLBACK')
+    assert.equal((await db.query('SELECT name FROM public.customers WHERE uid = $1', ['LEGACY-C1'])).rows[0].name, 'Existing customer')
+    assert.equal((await db.query("SELECT to_regclass('public.ve_budgets') AS relation")).rows[0].relation, null)
+  } finally { await db.close() }
+})
+
 test('VE extensions replay and category budgets remain owner scoped', async () => {
   const db = new PGlite()
   try {
@@ -21,13 +33,38 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
       GRANT SELECT, INSERT, DELETE ON storage.objects TO authenticated;
       CREATE TABLE public.ve_bank_transactions (id bigserial PRIMARY KEY, account_id text, txn_date date, amount numeric, description text, reference text, category text, balance numeric, orig_amount_usd numeric, fx_rate numeric);
       CREATE TABLE public.ve_bank_accounts (id text PRIMARY KEY);
-      CREATE TABLE public.customers (cid text PRIMARY KEY, status text);
-      CREATE SCHEMA ve; CREATE TABLE ve.products (id text PRIMARY KEY, name text, price_zmw numeric, default_months integer);
-      INSERT INTO ve.products (id, name) VALUES ('p1', 'Netflix'), ('p2', 'Super Duolingo');
-      CREATE TABLE public.orders (oid text PRIMARY KEY);
-      CREATE TABLE public.expenses (id serial PRIMARY KEY, family_account_id text);
-      CREATE TABLE public.family_accounts (fid serial PRIMARY KEY, product text, slots_total integer, slots_taken integer, slot_1 text, slot_2 text, slot_3 text, slot_4 text, slot_5 text);
+      CREATE TABLE public.customers (cid text PRIMARY KEY, name text, status text);
+      CREATE SCHEMA ve; CREATE TABLE ve.products (id text PRIMARY KEY DEFAULT gen_random_uuid()::text, name text, price_zmw numeric, default_months integer);
+      INSERT INTO ve.products (id, name, price_zmw, default_months) VALUES ('p1', 'Netflix', 88, 2), ('p2', 'Super Duolingo', 45, 3);
+      CREATE TABLE public.orders (oid text PRIMARY KEY, cid text, tid text);
+      INSERT INTO public.orders (oid, cid, tid) VALUES ('O1', 'C1', 'LEGACY-ORDER');
+      CREATE TABLE public.expenses (id serial PRIMARY KEY, family_account_id text, fnb_transaction_ref text);
+      INSERT INTO public.expenses (fnb_transaction_ref) VALUES ('LEGACY-EXPENSE');
+      CREATE TABLE public.account_agents (aaid text PRIMARY KEY);
+      CREATE TABLE public.family_accounts (fid serial PRIMARY KEY, aaid text, product text, slots_total integer, slots_taken integer, slot_1 text, slot_2 text, slot_3 text, slot_4 text, slot_5 text);
       CREATE TABLE public.marketing (id serial PRIMARY KEY, date date);
+      ALTER TABLE public.customers ADD COLUMN phone text, ADD COLUMN products text[], ADD COLUMN total_spent numeric, ADD COLUMN due_date date, ADD COLUMN date_joined date;
+      ALTER TABLE public.orders ADD COLUMN date date, ADD COLUMN amount numeric, ADD COLUMN product text, ADD COLUMN months integer, ADD COLUMN status text;
+      ALTER TABLE public.account_agents ADD COLUMN name text, ADD COLUMN phone text, ADD COLUMN email text;
+      ALTER TABLE public.family_accounts ADD COLUMN due_date date, ADD COLUMN paid_status text;
+      ALTER TABLE public.expenses ADD COLUMN date date, ADD COLUMN payee text, ADD COLUMN amount numeric, ADD COLUMN category text, ADD COLUMN status text;
+      ALTER TABLE public.marketing ADD COLUMN channel text, ADD COLUMN campaign text, ADD COLUMN content_type integer, ADD COLUMN hook_used text, ADD COLUMN cta_used text, ADD COLUMN amount numeric, ADD COLUMN impressions integer, ADD COLUMN clicks integer, ADD COLUMN conversions integer, ADD COLUMN cac numeric;
+      CREATE TABLE public.marketing_spend (id serial PRIMARY KEY, date date, channel text, campaign text, amount numeric, impressions integer, clicks integer, conversions integer, cac numeric);
+      ALTER TABLE public.ve_bank_accounts ADD COLUMN label text, ADD COLUMN bank text, ADD COLUMN currency text, ADD COLUMN account_last4 text, ADD COLUMN opening_balance numeric, ADD COLUMN created_at timestamptz;
+      ALTER TABLE ve.products ADD COLUMN category text, ADD COLUMN is_shared_plan boolean, ADD COLUMN slots_per_account integer, ADD COLUMN is_active boolean;
+      ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.family_accounts ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.account_agents ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.marketing ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.marketing_spend ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.ve_bank_accounts ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.ve_bank_transactions ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE ve.products ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY fixture_customers ON public.customers FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      CREATE POLICY fixture_families ON public.family_accounts FOR ALL TO authenticated USING (true) WITH CHECK (true);
+      CREATE POLICY fixture_bank ON public.ve_bank_transactions FOR ALL TO authenticated USING (true) WITH CHECK (true);
       GRANT SELECT, INSERT, UPDATE, DELETE ON public.ve_bank_transactions TO authenticated;
       GRANT SELECT, INSERT, UPDATE ON public.family_accounts, public.customers TO authenticated;
       GRANT USAGE ON SEQUENCE public.family_accounts_fid_seq TO authenticated;
@@ -36,10 +73,17 @@ test('VE extensions replay and category budgets remain owner scoped', async () =
     const sql = await readFile(new URL('./20261203_ve_dashboard_extensions.sql', import.meta.url), 'utf8')
     await db.exec(sql)
     await db.exec(sql)
+    await db.exec('ALTER TABLE public.customers DISABLE ROW LEVEL SECURITY')
+    await assert.rejects(db.exec(sql), /RLS is disabled on public.customers/)
+    await db.exec('ROLLBACK; ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY')
+    const inventory = await db.exec(await readFile(new URL('./20261204_ve_schema_preflight.sql', import.meta.url), 'utf8'))
+    assert.deepEqual(inventory[0].rows, [])
+    assert.equal((await db.query("SELECT transaction_id FROM public.orders WHERE oid = 'O1'")).rows[0].transaction_id, 'LEGACY-ORDER')
+    assert.equal((await db.query("SELECT transaction_id FROM public.expenses WHERE id = 1")).rows[0].transaction_id, 'LEGACY-EXPENSE')
     await db.exec("INSERT INTO public.expenses (months) VALUES (1)")
-    assert.equal((await db.query('SELECT months FROM public.expenses WHERE id = 1')).rows[0].months, 1)
+    assert.equal((await db.query('SELECT months FROM public.expenses WHERE id = 2')).rows[0].months, 1)
     await assert.rejects(db.exec('INSERT INTO public.expenses (months) VALUES (0)'), /check constraint/)
-    assert.deepEqual((await db.query("SELECT name, price_zmw, default_months FROM ve.products ORDER BY name")).rows.map((row) => [row.name, Number(row.price_zmw), row.default_months]), [['Netflix', 100, 2], ['Super Duolingo', 50, 3]])
+    assert.deepEqual((await db.query("SELECT name, price_zmw, default_months FROM ve.products ORDER BY name")).rows.map((row) => [row.name, Number(row.price_zmw), row.default_months]), [['Netflix', 88, 2], ['Super Duolingo', 45, 3]])
     await db.exec(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);`)
     await db.exec(`INSERT INTO public.ve_budgets (month, category, actual_source, planned_zmw) VALUES ('2026-12-01', 'Airtime', 'expenses', 100)`)
     assert.equal((await db.query('SELECT * FROM public.ve_budgets')).rows.length, 1)
