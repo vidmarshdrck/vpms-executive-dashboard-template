@@ -45,12 +45,12 @@ export function fundRows(input, accounts) {
   if (!account) throw new Error('Choose an existing source fund account.')
   const amount = positive(input.amount, 'Amount')
   const at = isoTime(input.occurred_at, 'Transaction time')
-  const family = String(input.family_account_id || '').trim() || null
-  const slot = input.slot_no ? Number(input.slot_no) : null
+  const direction = required(input.direction, 'Flow')
+  const family = direction === 'transfer' ? null : String(input.family_account_id || '').trim() || null
+  const slot = direction === 'transfer' ? null : input.slot_no ? Number(input.slot_no) : null
   if (slot != null && (!family || !Number.isInteger(slot) || slot < 1 || slot > 5)) throw new Error('Choose a family account and a slot from 1 to 5.')
   const reference = required(input.reference || input.description, 'Transaction ID')
   const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description: reference, reference, family_account_id: family, slot_no: slot }
-  const direction = required(input.direction, 'Flow')
   if (direction !== 'transfer') {
     if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
     const months = Number(input.months_paid == null || input.months_paid === '' ? 1 : input.months_paid)
