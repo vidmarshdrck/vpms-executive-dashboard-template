@@ -288,7 +288,6 @@ function mapAccount(row, customers, today, agents, orders, bankTransactions) {
     phone: String(row.owner_phone || agents.get(agentId)?.phone || '').trim(),
     whatsappLink: String(row.whatsapp_link || '').trim(),
     agentId,
-    ownerCode: /^FV(\d{3})$/i.exec(agentId)?.[1] || agentId,
     owner: holder || 'Not recorded',
     names: members.map((member) => member.name).join(', '),
     agent: holder,

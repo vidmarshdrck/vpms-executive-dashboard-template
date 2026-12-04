@@ -1,3 +1,5 @@
+import { familyDisplayId } from './veFamilyIds.js'
+
 // All comparisons stay within one currency. A USD balance is never ranked
 // against a ZMW balance without an observed conversion transaction.
 export function accountPerformance(accounts, transactions, start = '', end = '') {
@@ -24,12 +26,12 @@ export function accountLeaders(rows, currency) {
 export function transactionAssociation(row, familyAccounts) {
   if (row.familyAccountId) {
     const account = (familyAccounts || []).find((item) => String(item.id) === String(row.familyAccountId))
-    return `Family ${account?.id || row.familyAccountId} · ${row.slot ? `slot ${row.slot}` : 'slot not recorded'}`
+    return `Family ${familyDisplayId(account?.id || row.familyAccountId)} · ${row.slot ? `slot ${row.slot}` : 'slot not recorded'}`
   }
   if (!row.cid) return 'Not linked'
   const matches = (familyAccounts || []).flatMap((account) => (account.members || []).filter((member) => member.cid === row.cid).map((member) => ({ account, member })))
   if (matches.length !== 1) return matches.length ? 'Multiple current slots' : 'No current slot'
-  return `Current family ${matches[0].account.id} · slot ${matches[0].member.slot}`
+  return `Current family ${familyDisplayId(matches[0].account.id)} · slot ${matches[0].member.slot}`
 }
 
 // Revenue LTV is observed customer payments, never a forecast of future value.

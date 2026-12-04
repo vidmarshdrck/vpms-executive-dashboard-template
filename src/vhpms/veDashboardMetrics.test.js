@@ -33,8 +33,8 @@ test('LTV uses observed payments per paying customer and checks the 3x rule', ()
 
 test('transaction links describe current slots without claiming a historical allocation', () => {
   const families = [{ id: '7', members: [{ cid: 'C1', slot: 2 }] }]
-  assert.equal(transactionAssociation({ cid: 'C1' }, families), 'Current family 7 · slot 2')
-  assert.equal(transactionAssociation({ familyAccountId: '7' }, families), 'Family 7 · slot not recorded')
-  assert.equal(transactionAssociation({ familyAccountId: '7', slot: 2 }, families), 'Family 7 · slot 2')
+  assert.equal(transactionAssociation({ cid: 'C1' }, families), 'Current family FV007 · slot 2')
+  assert.equal(transactionAssociation({ familyAccountId: '7' }, families), 'Family FV007 · slot not recorded')
+  assert.equal(transactionAssociation({ familyAccountId: '7', slot: 2 }, families), 'Family FV007 · slot 2')
   assert.equal(transactionAssociation({ cid: 'C2' }, families), 'No current slot')
 })

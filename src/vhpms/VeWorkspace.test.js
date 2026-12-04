@@ -126,15 +126,17 @@ test('family popup marks the selected customer and plan table shows monthly pric
   assert.match(page, /Status for Netflix: Active\. Click to change\./)
 })
 
-test('family slot editor offers only same-product transfers and a remove action', () => {
+test('family slot editor has clear icon actions without an inert dropdown', () => {
   const model = workspaceModel()
   const account = model.accounts.find((row) => row.plan === 'Netflix')
-  const otherNetflix = { ...account, id: '9', ownerCode: 'FV9', owner: 'Other owner', members: [], slotsTaken: 0 }
+  const otherNetflix = { ...account, id: '9', owner: 'Other owner', members: [], slotsTaken: 0 }
   const html = renderToStaticMarkup(createElement(FamilyModal, { account, accounts: [...model.accounts, otherNetflix], onMove: () => {}, onClose: () => {} }))
-  assert.match(html, /Transfer Amara Banda to another Netflix account/)
-  assert.match(html, /Family 9 · Other owner · Netflix/)
-  assert.doesNotMatch(html, /<option[^>]*>[^<]*Spotify/)
-  assert.match(html, /title="Remove from all family accounts and mark Disconnected"/)
+  assert.match(html, /class="vh-modal ve-family-modal"/)
+  assert.match(html, /aria-label="Transfer Amara Banda to another Netflix family"/)
+  assert.match(html, /aria-label="Remove Amara Banda from family slots"/)
+  assert.doesNotMatch(html, /<select|>Choose account<|>No available account</)
+  assert.match(html, /aria-expanded="false"/)
+  assert.match(html, /Use the arrows to transfer/)
 })
 
 test('customer names open profiles and VE tabs expose a moving underline', () => {
@@ -154,6 +156,11 @@ test('the VE pages render mapped records', () => {
     assert.match(html, new RegExp(`<span>${title}</span></button>`))
   }
   assert.match(html, /Account owner/)
+  const familyHeader = html.match(/<div class="family-table"><div class="tbl-scroll"><table class="data"><thead><tr>([\s\S]*?)<\/tr>/)?.[1]
+  assert.ok(familyHeader)
+  assert.match(familyHeader.replace(/<[^>]*>/g, ''), /^Family IDAccount ownerEmailLTVPlan/)
+  assert.doesNotMatch(familyHeader, /Owner ID|Owner LTV/)
+  assert.match(html, /FV007/)
   assert.doesNotMatch(html, /Account \/ Names/)
   assert.doesNotMatch(html, /Activity evidence/)
   assert.doesNotMatch(html, />FID</)
@@ -201,7 +208,7 @@ test('the VE pages render mapped records', () => {
   }))
   assert.match(dialog, /role="dialog"/)
   assert.match(dialog, /family-modal-title/)
-  assert.match(dialog, /Family ID 7 · Owner Amara Banda · 2 of 5 slots/)
+  assert.match(dialog, /Family ID FV007 · Owner Amara Banda · 2 of 5 slots/)
   assert.match(dialog, /Lombe Phiri/)
   assert.match(dialog, /No payment recorded/)
   assert.match(dialog, /8 Mar 2027/)

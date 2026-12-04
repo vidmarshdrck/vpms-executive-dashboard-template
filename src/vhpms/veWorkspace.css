@@ -152,11 +152,26 @@
 .vh-app .ve-pages .ve-cell-edit:hover { color: #1454a8; }
 .vh-app .ve-pages .ve-family-links { display: grid; justify-items: start; gap: 3px; }
 .vh-app .ve-pages .ve-highlight-member { background: #fff0bf; outline: 2px solid #d39400; outline-offset: -2px; }
-.vh-app .ve-pages .ve-family-discount-note { margin: 0 0 14px; }
-.vh-app .ve-pages .ve-member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 220px; }
-.vh-app .ve-pages .ve-member-actions select { max-width: 180px; min-height: 32px; border: 1px solid #cbd9ea; border-radius: 7px; background: #fff; color: var(--text-primary); font: inherit; font-size: 12px; }
-.vh-app .ve-pages .ve-member-actions .ve-remove-member { color: #a4363c; }
-.vh-app .ve-pages .ve-member-actions .ve-inline-error { max-width: 100%; flex-basis: 100%; }
+.vh-app .ve-family-modal .ve-family-discount-note { margin: 0 0 12px; }
+.vh-app .ve-family-modal { padding: clamp(12px, 2vw, 24px); }
+.vh-app .ve-family-modal .vh-modal-panel { width: min(1120px, 100%); max-height: min(92vh, 960px); }
+.vh-app .ve-family-modal .ve-member-actions { display: grid; gap: 8px; min-width: 185px; }
+.vh-app .ve-family-modal .ve-member-action-buttons { display: flex; align-items: center; gap: 8px; }
+.vh-app .ve-family-modal .ve-member-icon { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #cbd9ea; border-radius: 8px; background: #f6f9fd; color: #1454a8; cursor: pointer; }
+.vh-app .ve-family-modal .ve-member-icon:hover,
+.vh-app .ve-family-modal .ve-member-icon[aria-expanded="true"] { border-color: #1454a8; background: #e8f1ff; }
+.vh-app .ve-family-modal .ve-member-icon.ve-remove-member { color: #a4363c; }
+.vh-app .ve-family-modal .ve-member-icon.ve-remove-member:hover,
+.vh-app .ve-family-modal .ve-member-icon.ve-remove-member[aria-expanded="true"] { border-color: #a4363c; background: #fff0f0; }
+.vh-app .ve-family-modal .ve-member-icon:focus-visible,
+.vh-app .ve-family-modal .ve-member-action-panel button:focus-visible { outline: 2px solid #1454a8; outline-offset: 2px; }
+.vh-app .ve-family-modal .ve-member-action-panel { display: grid; gap: 7px; min-width: 210px; max-width: 280px; padding: 10px; border: 1px solid #cbd9ea; border-radius: 9px; background: #f7faff; box-shadow: 0 3px 10px #163d6918; }
+.vh-app .ve-family-modal .ve-member-action-panel span { color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.vh-app .ve-family-modal .ve-member-action-panel button { min-height: 32px; padding: 5px 8px; border: 1px solid #cbd9ea; border-radius: 7px; background: #fff; color: var(--text-primary); text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+.vh-app .ve-family-modal .ve-member-action-panel button:hover { border-color: #1454a8; background: #eef5ff; }
+.vh-app .ve-family-modal .ve-member-confirm { display: flex; gap: 6px; }
+.vh-app .ve-family-modal .ve-member-confirm .ve-member-confirm-remove { border-color: #a4363c; color: #a4363c; }
+.vh-app .ve-family-modal .ve-member-actions .ve-inline-error { max-width: 280px; }
 .vh-app .ve-pages .ve-nickname { display: block; color: var(--text-secondary); font-size: 11px; }
 .vh-app .ve-pages .ve-customer-name { font-weight: 650; }
 .vh-app .ve-pages .ve-customer-profile { display: grid; gap: 18px; }
