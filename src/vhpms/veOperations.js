@@ -51,12 +51,14 @@ export function fundRows(input, accounts) {
   const slot = direction === 'transfer' ? null : input.slot_no ? Number(input.slot_no) : null
   if (slot != null && (!family || !Number.isInteger(slot) || slot < 1 || slot > 5)) throw new Error('Choose a family account and a slot from 1 to 5.')
   const reference = required(input.reference || input.description, 'Transaction ID')
-  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description: reference, reference, family_account_id: family, slot_no: slot }
+  const products = Array.isArray(input.products) ? input.products.filter(Boolean) : []
+  const description = direction === 'income' ? String(input.payer_name || '').trim() || reference : direction === 'expense' && input.category === 'Other' ? required(input.expense_detail, 'Expense detail') : reference
+  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, reference, family_account_id: family, slot_no: slot }
   if (direction !== 'transfer') {
     if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
     const months = Number(input.months_paid == null || input.months_paid === '' ? 1 : input.months_paid)
     if (!Number.isInteger(months) || months < 1 || months > 36) throw new Error('Months covered must be from 1 to 36.')
-    return [{ ...base, account_id: account.id, amount: direction === 'income' ? amount : -amount, category: required(input.category, 'Category'), months_paid: months }]
+    return [{ ...base, account_id: account.id, amount: direction === 'income' ? amount : -amount, category: direction === 'income' && products.length ? products.join(' + ') : required(input.category, 'Category'), months_paid: months }]
   }
   const destination = (accounts || []).find((row) => String(row.id) === String(input.to_account_id))
   if (!destination || String(destination.id) === String(account.id)) throw new Error('Choose a different destination account.')
@@ -280,11 +282,13 @@ export function updateFamilyPaid(token, id, paid, env) {
   return updateOne(token, 'family_accounts', 'fid', id, { paid_status: paid }, env)
 }
 
-export async function moveFamilyMember(token, sourceId, slot, cid, targetId = '', env) {
+export async function moveFamilyMember(token, sourceId, slot, cid, targetId = '', targetSlot = null, env) {
   if (!Number.isSafeInteger(Number(sourceId)) || !Number.isInteger(Number(slot)) || Number(slot) < 1 || Number(slot) > 5 || !String(cid || '').trim()) throw new Error('Choose a current family member to move.')
   if (targetId && (!Number.isSafeInteger(Number(targetId)) || String(targetId) === String(sourceId))) throw new Error('Choose a different family account.')
-  const result = await clientFor(token, env).rpc(targetId ? 've_move_family_member' : 've_remove_family_member', {
+  if (targetId && (!Number.isInteger(Number(targetSlot)) || Number(targetSlot) < 1 || Number(targetSlot) > 5)) throw new Error('Choose an available destination slot.')
+  const result = await clientFor(token, env).rpc(targetId ? 've_move_family_member_to_slot' : 've_remove_family_member', {
     p_source_fid: Number(sourceId), p_source_slot: Number(slot), p_cid: String(cid), p_target_fid: targetId ? Number(targetId) : null,
+    ...(targetId ? { p_target_slot: Number(targetSlot) } : {}),
   })
   if (result.error) throw new Error(`Could not update family membership: ${result.error.message}`)
   return result.data

@@ -19,26 +19,34 @@ import { CORE_BUSINESS_IDS, buildAdapterModel } from '../src/vhpms/businessSourc
 
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka' })
 const PREVIEW_VIEW_KEY = 'vhpms-ve-preview-view'
+const PREVIEW_RECORDS_KEY = 'vhpms-ve-preview-records-v1'
+function readPreviewRecords() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREVIEW_RECORDS_KEY) || 'null')
+    if (saved?.sources?.customers?.rows && saved?.sources?.familyAccounts?.rows && Array.isArray(saved?.budgets)) return saved
+  } catch { /* browser storage unavailable or previous data invalid */ }
+  return { sources: demoSources, budgets: demoBudgets }
+}
 // Public preview records are synthetic. Live VE records are never embedded in Pages.
 const demoSources = {
   familyAccounts: { access: 'ok', rows: [
-    { fid: 301, aaid: 'FV301', product: 'Netflix 4K HD', due_date: '2026-12-05', paid_status: 'Unpaid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C1', slot_2: 'SAMPLE-C2' },
+    { fid: 301, aaid: 'FV301', product: 'Netflix 4KHD', due_date: '2026-12-05', paid_status: 'Unpaid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C1', slot_2: 'SAMPLE-C2' },
     { fid: 302, aaid: 'FV301', product: 'Spotify', due_date: '2026-12-12', paid_status: 'Paid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C3', slot_2: 'SAMPLE-C2' },
     { fid: 303, aaid: 'FV302', product: 'Apple Music', due_date: '2026-12-18', paid_status: 'Unpaid', slots_total: 5, slots_taken: 1, slot_1: 'SAMPLE-C4' },
-    { fid: 304, aaid: 'FV302', product: 'Netflix 4K HD', due_date: '2026-12-20', paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
+    { fid: 304, aaid: 'FV302', product: 'Netflix 4KHD', due_date: '2026-12-20', paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
   ] },
   accountAgents: { access: 'ok', rows: [
     { aaid: 'FV301', name: 'Sample owner A', email: 'sample.owner@gmail.com' }, { aaid: 'FV302', name: 'Sample owner B' },
   ] },
   customers: { access: 'ok', rows: [
     { cid: 'SAMPLE-C1', name: 'Sample customer A', phone: '', email: 'sample.customer@gmail.com', products: ['Netflix'], status: 'CONNECTED', total_spent: 300, due_date: '2026-12-05' },
-    { cid: 'SAMPLE-C2', name: 'Sample customer B', phone: '', products: ['Netflix 4K HD', 'Spotify'], status: 'CONNECTED', total_spent: 290, due_date: '2027-02-02' },
+    { cid: 'SAMPLE-C2', name: 'Sample customer B', phone: '', products: ['Netflix 4KHD', 'Spotify'], status: 'CONNECTED', total_spent: 290, due_date: '2027-02-02' },
     { cid: 'SAMPLE-C3', name: 'Sample customer C', phone: '', products: ['Spotify'], status: 'DISCONNECTED', total_spent: 80, due_date: '2026-12-12' },
     { cid: 'SAMPLE-C4', name: 'Sample customer D', phone: '', products: ['Apple Music'], status: 'CONNECTED', total_spent: 70, due_date: '2026-12-18' },
   ] },
   orders: { access: 'ok', rows: [
-    { oid: 'SAMPLE-O1', date: '2026-11-03', amount: 200, months: 2, product: 'Netflix 4K HD', cid: 'SAMPLE-C1', status: 'CONNECTED', family_account_id: 301, fund_account_id: 'sample-mtn', transaction_id: 'DEMO-ORDER-1', txn_at: '2026-11-03T09:10:00Z' },
-    { oid: 'SAMPLE-O2', date: '2026-12-02', amount: 180, months: 2, product: 'Netflix 4K HD', cid: 'SAMPLE-C2', status: 'CONNECTED', family_account_id: 301, transaction_id: 'DEMO-COMBO-1' },
+    { oid: 'SAMPLE-O1', date: '2026-11-03', amount: 200, months: 2, product: 'Netflix 4KHD', cid: 'SAMPLE-C1', status: 'CONNECTED', family_account_id: 301, fund_account_id: 'sample-mtn', transaction_id: 'DEMO-ORDER-1', txn_at: '2026-11-03T09:10:00Z' },
+    { oid: 'SAMPLE-O2', date: '2026-12-02', amount: 180, months: 2, product: 'Netflix 4KHD', cid: 'SAMPLE-C2', status: 'CONNECTED', family_account_id: 301, transaction_id: 'DEMO-COMBO-1' },
     { oid: 'SAMPLE-O3', date: '2026-12-02', amount: 110, months: 2, product: 'Spotify', cid: 'SAMPLE-C2', status: 'CONNECTED', family_account_id: 302, transaction_id: 'DEMO-COMBO-1' },
   ] },
   expenses: { access: 'ok', rows: [
@@ -47,7 +55,7 @@ const demoSources = {
   marketing: { access: 'ok', rows: [] },
   marketingSpend: { access: 'ok', rows: [] },
   products: { access: 'ok', rows: [
-    { id: 'sample-p1', name: 'Netflix 4K HD', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 100, is_active: true },
+    { id: 'sample-p1', name: 'Netflix 4KHD', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 100, is_active: true },
     { id: 'sample-p2', name: 'Spotify', category: 'music', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 55, is_active: true },
     { id: 'sample-p3', name: 'Apple Music', category: 'music', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 55, is_active: true },
     { id: 'sample-p4', name: 'Prime Video', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 70, is_active: true },
@@ -97,8 +105,9 @@ export function Harness() {
   }, [auth, view])
   const [loginError, setLoginError] = useState('')
   const [loginBusy, setLoginBusy] = useState(false)
-  const [sources, setSources] = useState(demoSources)
-  const [budgets, setBudgets] = useState(demoBudgets)
+  const [sources, setSources] = useState(() => readPreviewRecords().sources)
+  const [budgets, setBudgets] = useState(() => readPreviewRecords().budgets)
+  useEffect(() => { try { localStorage.setItem(PREVIEW_RECORDS_KEY, JSON.stringify({ sources, budgets })) } catch { /* browser storage unavailable */ } }, [sources, budgets])
   const [menu, setMenu] = useState(false)
   const [composing, setComposing] = useState(false)
   const [activities, setActivities] = useState(() => emptyActivities())
@@ -113,7 +122,7 @@ export function Harness() {
     setSources((current) => ({ ...current, [table]: { ...current[table], rows: change(current[table].rows) } }))
   }
   const previewActions = {
-    familyMember(sourceId, slot, cid, targetId) { const next = changePreviewFamilyMember(sources.familyAccounts.rows, sources.customers.rows, sourceId, slot, cid, targetId); setSources((current) => ({ ...current, familyAccounts: { ...current.familyAccounts, rows: next.familyAccounts }, customers: { ...current.customers, rows: next.customers } })) },
+    familyMember(sourceId, slot, cid, targetId, targetSlot) { const next = changePreviewFamilyMember(sources.familyAccounts.rows, sources.customers.rows, sourceId, slot, cid, targetId, targetSlot); setSources((current) => ({ ...current, familyAccounts: { ...current.familyAccounts, rows: next.familyAccounts }, customers: { ...current.customers, rows: next.customers } })) },
     customerStatus(id, status) { if (status === 'DISCONNECTED') { setSources((current) => { const next = disconnectPreviewCustomer(current.familyAccounts.rows, current.customers.rows, id); return { ...current, familyAccounts: { ...current.familyAccounts, rows: next.familyAccounts }, customers: { ...current.customers, rows: next.customers } } }) } else changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, status } : row)) },
     customerDueDate(id, due_date) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, due_date: due_date || null } : row)) },
     customerProducts(id, products) { changeTable('customers', (rows) => rows.map((row) => String(row.cid) === String(id) ? { ...row, products } : row)) },
@@ -134,7 +143,7 @@ export function Harness() {
     budget(values) { setBudgets((rows) => [...rows, { id: crypto.randomUUID(), month: `${values.month}-01`, category: values.category, actual_source: values.actual_source, planned_zmw: Number(values.planned_zmw) }]) },
     post(values, file) { if (['Story', 'Reel'].includes(values.post_format) && !file) throw new Error('Attach a photo or video.'); changeTable('marketing', (rows) => [...rows, { id: crypto.randomUUID(), date: values.scheduled_at.slice(0, 10), scheduled_at: values.scheduled_at, channel: values.channel, campaign: values.campaign, hook_used: values.caption, post_format: values.post_format, publication_status: 'planned', media_path: file ? URL.createObjectURL(file) : null }]) },
   }
-  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your VPMS username and password. This preview uses sample records; edits reset on refresh.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signInVePreview(values.username, values.password, (username, password) => signIn(username, password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) })); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
+  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your VPMS username and password. Sample preview edits stay in this browser.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signInVePreview(values.username, values.password, (username, password) => signIn(username, password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) })); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
   return createElement(Shell, {
     user: auth,
     view,

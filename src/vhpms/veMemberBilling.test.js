@@ -11,7 +11,7 @@ test('a two-product purchase receives one K20 discount for two or four months', 
       { cid: 'C1', date: '2026-11-03', product: 'Spotify', months, amount: 160, transaction_id: 'COMBO-1' },
     ]
     const result = memberBilling(customer, 'Netflix', orders)
-    assert.deepEqual(result.paidProducts, ['Netflix 4K HD', 'Spotify'])
+    assert.deepEqual(result.paidProducts, ['Netflix 4KHD', 'Spotify'])
     assert.equal(result.comboDiscount, 20)
     assert.equal(result.monthsPaid, months)
     assert.equal(result.dueDate, months === 2 ? '2027-01-03' : '2027-03-03')
@@ -35,5 +35,5 @@ test('a single linked bank payment for two selected products shows the same fixe
   const result = memberBilling(linked, 'Netflix', [], [{ id: 7, amount: 440, months_paid: 4 }])
   assert.equal(result.comboDiscount, 20)
   assert.equal(result.dueDate, '2027-03-03')
-  assert.deepEqual(result.paidProducts, ['Netflix 4K HD', 'Spotify'])
+  assert.deepEqual(result.paidProducts, ['Netflix 4KHD', 'Spotify'])
 })

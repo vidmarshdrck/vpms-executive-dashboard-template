@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowRightLeft, BarChart3, Briefcase, Building2, Calculator, Calendar, ClipboardList, Clapperboard, Cpu, ExternalLink, Eye, EyeOff, Hash, Hexagon,
+  Activity, ArrowRightLeft, BarChart3, Briefcase, Building2, Calculator, Calendar, CircleCheck, CircleOff, ClipboardList, Clapperboard, Cpu, ExternalLink, Eye, EyeOff, Hash, Hexagon,
   House, Inbox, Landmark, Layers, LayoutDashboard, Mail, Megaphone, MessageCircle, Package, PieChart,
   Receipt, Search, Shield, Shirt, Smartphone, Table2, Target, Trash2, Truck, Upload, UserRound, Users, Wallet, X,
 } from 'lucide-react'
@@ -29,6 +29,8 @@ const ICONS = {
   shield: Shield,
   target: Target,
   activity: Activity,
+  connected: CircleCheck,
+  disconnected: CircleOff,
   inbox: Inbox,
   house: House,
   truck: Truck,

@@ -1,12 +1,14 @@
 export function fundProduct(row, orders = [], products = []) {
   const known = new Map(products.map((product) => [product.name.toLowerCase(), product.name]))
-  if (known.has('netflix 4k hd') && !known.has('netflix')) known.set('netflix', known.get('netflix 4k hd'))
+  if (known.has('netflix 4khd') && !known.has('netflix')) known.set('netflix', known.get('netflix 4khd'))
   if (row.source === 'Order' || row.source === 'Expense') {
     return known.get(String(row.category || '').toLowerCase()) || 'Unassigned product'
   }
   if (row.source !== 'Bank') return 'Unassigned product'
   const direct = known.get(String(row.category || '').toLowerCase())
   if (direct) return direct
+  const combo = String(row.category || '').split(/\s+\+\s+/).map((name) => known.get(name.toLowerCase())).filter(Boolean)
+  if (combo.length > 1) return [...new Set(combo)].join(' + ')
   if (!row.reference) return 'Unassigned product'
   const linked = orders.filter((order) => order.reference && order.reference.toLowerCase() === row.reference.toLowerCase()
     && order.date === row.date && (!row.familyAccountId || String(order.familyAccountId) === String(row.familyAccountId)))

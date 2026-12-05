@@ -21,6 +21,6 @@ export default function VeDialog({ title, description, open, onClose, children }
     return () => { document.removeEventListener('keydown', onKey); opener?.focus?.() }
   }, [open, onClose])
   if (!open) return null
-  const dialog = <div className="vh-modal ve-dialog"><button type="button" className="vh-modal-backdrop" aria-label="Close dialog" onClick={onClose} /><section ref={panelRef} className="card vh-modal-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}><div className="card-head"><div><h2 id={titleId}>{title}</h2>{description && <p className="stat-desc">{description}</p>}</div><button type="button" className="btn btn-ghost btn-sm ve-dialog-close" aria-label="Close dialog" onClick={onClose}>×</button></div><div className="card-body">{children}</div></section></div>
+  const dialog = <div className="vh-modal ve-dialog"><button type="button" className="vh-modal-backdrop" aria-label="Close dialog" onClick={onClose} /><section ref={panelRef} className="card vh-modal-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}><div className="card-head"><div><h2 id={titleId}>{title}</h2>{description && <p className="stat-desc">{description}</p>}</div></div><div className="card-body">{children}</div></section></div>
   return typeof document === 'undefined' ? dialog : createPortal(dialog, document.querySelector('.ve-pages') || document.querySelector('.vh-app') || document.body)
 }

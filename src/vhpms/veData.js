@@ -274,7 +274,7 @@ function mapAccount(row, customers, today, agents, orders, bankTransactions) {
     const cid = String(row[`slot_${slot}`] || '').trim()
     if (!cid) return []
     const customer = byId.get(cid)
-    return [{ slot, cid, name: customer?.name || cid, unmatched: !customer, lastPayment: customer?.lastPayment || null, ...memberBilling(customer, String(row.product || ''), orders, bankTransactions) }]
+    return [{ slot, cid, name: customer?.name || cid, ltv: customer?.totalSpent ?? null, unmatched: !customer, lastPayment: customer?.lastPayment || null, ...memberBilling(customer, String(row.product || ''), orders, bankTransactions) }]
   })
   const recordedEmail = String(row.email || agents.get(String(row.aaid || '').trim())?.email || '').trim()
   const agentId = String(row.aaid || '').trim()
@@ -525,7 +525,7 @@ export function fundsInPeriod(rows, period) {
 }
 
 export function fundsGrouped(rows) {
-  const sorted = [...(rows || [])].sort((a, b) => b.date.localeCompare(a.date) || String(a.id).localeCompare(String(b.id)))
+  const sorted = [...(rows || [])].sort((a, b) => String(b.txnAt || b.date).localeCompare(String(a.txnAt || a.date)) || String(b.id).localeCompare(String(a.id)))
   const months = []
   for (const row of sorted) {
     const key = row.date.slice(0, 7)

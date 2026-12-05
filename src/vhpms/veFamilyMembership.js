@@ -24,12 +24,14 @@ export function disconnectPreviewCustomer(familyAccounts, customers, cid) {
   }
 }
 
-export function changePreviewFamilyMember(familyAccounts, customers, sourceId, slot, cid, targetId = '') {
+export function changePreviewFamilyMember(familyAccounts, customers, sourceId, slot, cid, targetId = '', requestedSlot = null) {
   const source = familyAccounts.find((row) => String(row.fid) === String(sourceId))
   if (!source || !Number.isInteger(Number(slot)) || Number(slot) < 1 || Number(slot) > 5 || String(source[`slot_${slot}`] || '') !== String(cid)) throw new Error('The customer is no longer in that slot. Refresh and try again.')
   const target = targetId ? familyAccounts.find((row) => String(row.fid) === String(targetId)) : null
   if (targetId && (!target || !sameProductDestinations(familyAccounts, source, cid).includes(target))) throw new Error('Choose another available account for the same product.')
-  const targetSlot = target ? availableFamilySlots(target)[0] : null
+  const freeSlots = target ? availableFamilySlots(target) : []
+  const targetSlot = target ? requestedSlot == null ? freeSlots[0] : Number(requestedSlot) : null
+  if (target && !freeSlots.includes(targetSlot)) throw new Error('Choose an available destination slot.')
   if (!target) {
     const nextAccounts = familyAccounts.map((row) => row === source ? {
       ...row,

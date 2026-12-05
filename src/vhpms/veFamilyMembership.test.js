@@ -25,6 +25,13 @@ test('moving a customer updates both accounts and keeps them connected', () => {
   assert.equal(families[0].slot_1, 'C1')
 })
 
+test('a transfer uses the selected free slot and rejects an occupied slot', () => {
+  const result = changePreviewFamilyMember(families, [{ cid: 'C1', status: 'CONNECTED' }], 1, 1, 'C1', 2, 3)
+  assert.equal(result.targetSlot, 3)
+  assert.equal(result.familyAccounts[1].slot_3, 'C1')
+  assert.throws(() => changePreviewFamilyMember(families, [], 1, 1, 'C1', 2, 1), /available destination slot/)
+})
+
 test('removing a member clears only the selected family and retains other subscriptions', () => {
   const withCombo = families.map((row) => row.fid === 3 ? { ...row, slot_1: 'C1', slots_taken: 1 } : row)
   const result = changePreviewFamilyMember(withCombo, [{ cid: 'C1', name: 'Amara', status: 'CONNECTED' }], 1, 1, 'C1')

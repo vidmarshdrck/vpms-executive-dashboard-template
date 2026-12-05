@@ -201,20 +201,15 @@
 .vh-app .ve-pages .ve-goal-cards strong { color: #1454a8; font-size: 18px; overflow-wrap: anywhere; }
 .vh-app .ve-pages .ve-product-button { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .vh-app .ve-pages .ve-product-pill { padding: 5px 9px; border-radius: 999px; background: #e8f1ff; color: #1454a8; font-weight: 700; font-size: 12px; white-space: nowrap; }
-.vh-app .ve-pages .ve-product-netflix-4k-hd, .vh-app .ve-pages .ve-product-netflix { background: #fee9ea; color: #a91f25; }
+.vh-app .ve-pages .ve-product-netflix-4khd, .vh-app .ve-pages .ve-product-netflix { background: #ffe3e5; color: #b91c1c; }
 .vh-app .ve-pages .ve-product-spotify { background: #e2f7e9; color: #137d41; }
 .vh-app .ve-pages .ve-product-apple-music { background: #242b35; color: #fff; }
 .vh-app .ve-pages .ve-search-match { border-radius: 3px; background: #c5ddff; color: #0b4082; box-shadow: 0 0 0 1px #8fb9f0; }
-.vh-app .ve-pages .ve-status-switch { display: inline-flex; position: relative; align-items: stretch; border: 1px solid #cbd9ea; border-radius: 9px; background: #f3f7fc; }
-.vh-app .ve-pages .ve-status-switch button { border: 0; padding: 6px 8px; background: transparent; color: #4b6683; font: inherit; font-size: 11px; cursor: pointer; }
-.vh-app .ve-pages .ve-status-switch button + button { border-left: 1px solid #cbd9ea; }
-.vh-app .ve-pages .ve-status-switch button.is-current { background: #1454a8; color: #fff; font-weight: 700; }
-.vh-app .ve-pages .ve-status-switch button:first-child.is-current { border-radius: 8px 0 0 8px; }
-.vh-app .ve-pages .ve-status-switch button:last-of-type.is-current { border-radius: 0 8px 8px 0; }
-.vh-app .ve-pages .ve-transition-label { position: absolute; top: 100%; left: 0; z-index: 2; padding: 3px 6px; border-radius: 5px; background: #1454a8; color: #fff; font-size: 11px; white-space: nowrap; }
-.vh-app .ve-pages .ve-row-transition { animation: ve-row-exit 3.4s linear forwards; }
-@keyframes ve-row-exit { 0% { transform: translateX(0); opacity: 1; } 90% { transform: translateX(-92%); opacity: .55; } 100% { transform: translateX(-100%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .vh-app .ve-pages .ve-row-transition { animation: none; } }
+.vh-app .ve-pages .ve-customer-status-filter { display: inline-flex; align-items: stretch; flex: none; border: 1px solid #c6d6e9; border-radius: 10px; overflow: hidden; background: #fff; }
+.vh-app .ve-pages .ve-customer-status-filter button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 7px 12px; border: 0; background: transparent; color: #395b7f; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.vh-app .ve-pages .ve-customer-status-filter button + button { border-left: 1px solid #c6d6e9; }
+.vh-app .ve-pages .ve-customer-status-filter button[aria-pressed="true"] { color: #fff; background: #1454a8; }
+.vh-app .ve-pages .ve-customer-status-filter button:focus-visible { position: relative; outline: 2px solid #1454a8; outline-offset: -2px; }
 .vh-app .ve-pages .ve-profile-engagements { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
 .vh-app .ve-pages .ve-filter select:focus-visible { outline: 2px solid #1454c0; outline-offset: 2px; }
 .vh-app .ve-pages .ve-account-analysis { display: grid; gap: 16px; margin-bottom: 16px; }
@@ -374,7 +369,6 @@
 .vh-app .ve-pages .ve-action-form textarea { resize: vertical; }
 .vh-app .ve-pages .ve-action-wide,.vh-app .ve-pages .ve-action-note,.vh-app .ve-pages .ve-action-submit { grid-column: 1 / -1; }
 .vh-app .ve-pages .ve-action-submit { display: flex; justify-content: flex-end; align-items: center; gap: 16px; grid-column: 1 / -1; }
-.vh-app .ve-pages .ve-dialog-close { font-size: 27px; line-height: 1; min-width: 36px; min-height: 36px; padding: 0; }
 .vh-app .ve-pages .ve-product-choices { display: flex; flex-wrap: wrap; gap: 10px 16px; border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
 .vh-app .ve-pages .ve-product-choices legend { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
 .vh-app .ve-pages .ve-product-choices label { display: inline-flex; align-items: center; gap: 7px; }
@@ -419,3 +413,19 @@
 @media (max-width: 800px) { .vh-app .ve-pages .ve-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vh-app .ve-pages .ve-goal-progress { grid-template-columns: 1fr; } }
 @media (max-width: 800px) { .vh-app .ve-pages .ve-family-summary .card:nth-child(5) { grid-column: auto; } }
 @media (max-width: 520px) { .vh-app .ve-pages .ve-fund-account-tiles { grid-template-columns: 1fr; } }
+.vh-app .ve-pages .ve-flow-choice { gap: 0; }
+.vh-app .ve-pages .ve-flow-choice label { border-radius: 0; margin-left: -1px; }
+.vh-app .ve-pages .ve-flow-choice label:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
+.vh-app .ve-pages .ve-flow-choice label:last-child { border-radius: 0 10px 10px 0; }
+.vh-app .ve-pages .ve-action-triplet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.vh-app .ve-pages .ve-required { color: #dc2626; font-weight: 800; }
+.vh-app .ve-pages .ve-fund-account-tile { background: linear-gradient(140deg, #1263b9, #073a84); color: white; border-color: #0f4d9a; min-height: 118px; }
+.vh-app .ve-pages .ve-fund-account-tile small { color: #d6eaff; }
+.vh-app .ve-pages .ve-goal-progress { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vh-app .ve-pages .ve-account-pies { margin-top: 28px; gap: 32px; }
+.vh-app .ve-pages .ve-funds-summary .num:last-child { font-weight: 800; }
+@media (max-width: 720px) { .vh-app .ve-pages .ve-action-triplet, .vh-app .ve-pages .ve-goal-progress { grid-template-columns: 1fr; } }
+.vh-app .ve-pages .ve-account-chip { font-weight: 800; }
+.vh-app .ve-pages .ve-account-mtn, .vh-app .ve-pages .ve-account-fnb, .vh-app .ve-pages .ve-account-fcb { background: #dbeafe; color: #164da1; }
+.vh-app .ve-pages .ve-account-airtel { background: #fee2e2; color: #a61c27; }
+.vh-app .ve-pages .ve-fund-amount { color: #0d4387; font-weight: 800; font-variant-numeric: tabular-nums; }

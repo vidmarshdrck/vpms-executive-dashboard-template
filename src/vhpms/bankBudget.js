@@ -21,6 +21,7 @@ export const GAP_LABEL = 'Gap is actual ve_provider_subscription outflow minus t
 const STOP_WORDS = new Set(['music', 'video', 'plus', 'premium', 'family', 'plan', 'pass', 'subscription'])
 
 const PLAN_ALIASES = {
+  'netflix 4khd': ['netflix', 'netflix com', 'netflix 4k hd'],
   'prime video': ['amazon prime', 'amzn prime'],
   'amazon prime': ['prime video', 'amzn prime'],
   'apple music': ['apple com', 'itunes'],

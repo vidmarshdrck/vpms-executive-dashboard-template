@@ -60,6 +60,14 @@ test('income records the number of months paid without splitting the ledger move
   assert.throws(() => fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '0' }, accounts), /Months covered/)
 })
 
+test('income keeps the payer and combo products in the bank ledger', () => {
+  const [row] = fundRows({ direction: 'income', account_id: 'zmw', amount: 310, occurred_at: '2026-12-05T12:00', reference: 'TEST-RECEIPT', payer_name: 'Test Customer', products: ['Netflix 4KHD', 'Apple Music'], months_paid: 2, category: 'Netflix 4KHD' }, accounts)
+  assert.equal(row.reference, 'TEST-RECEIPT')
+  assert.equal(row.description, 'Test Customer')
+  assert.equal(row.category, 'Netflix 4KHD + Apple Music')
+  assert.equal(row.months_paid, 2)
+})
+
 test('expenses retain a one-month default or a specified period', () => {
   const input = { direction: 'expense', account_id: 'zmw', amount: 90, occurred_at: '2026-12-01T11:45', reference: 'EXP-1', category: 'Subscriptions' }
   assert.equal(fundRows(input, accounts)[0].months_paid, 1)
