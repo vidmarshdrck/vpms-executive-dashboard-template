@@ -41,6 +41,19 @@ test('sign-in checks a remote service and never ships a password', async () => {
   assert.equal(body.password, 'not-stored')
 })
 
+test('Esther has a separate username identity for a configured auth service', async () => {
+  let submitted
+  const result = await signIn('estatembo', 'temporary-test-password', {
+    env: { VITE_VHPMS_AUTH_URL: 'https://auth.example/session' },
+    fetch: async (_url, options) => { submitted = JSON.parse(options.body); return { status: 200, json: async () => ({ ok: true, token: 'staff-token' }) } },
+  })
+  assert.equal(submitted.username, 'estatembo')
+  assert.equal(result.ok, true)
+  assert.equal(result.user.name, 'Esther Tembo')
+  assert.deepEqual(result.user.roles, ['staff'])
+  assert.equal(result.token, 'staff-token')
+})
+
 test('auth URL accepts only HTTP 200 with boolean ok true', async () => {
   const env = { VITE_VHPMS_AUTH_URL: 'http://auth.local/session' }
   async function attempt(response) {

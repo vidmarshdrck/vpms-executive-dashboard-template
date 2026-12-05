@@ -1,0 +1,49 @@
+name: Publish VE GitHub preview
+
+on:
+  push:
+    branches: [codex/ve-dashboard-workflow]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    environment:
+      name: ve-preview
+      url: ${{ steps.deployment.outputs.page_url }}ve-preview/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_BASE_PATH: /vpms-executive-dashboard-template/
+      - run: node scripts/build-ve-preview.mjs
+        env:
+          VITE_BASE_PATH: /vpms-executive-dashboard-template/
+          REQUIRE_PREVIEW_AUTH: '1'
+          VITE_VHPMS_AUTH_URL: ${{ vars.VITE_VHPMS_AUTH_URL }}
+          VITE_SUPABASE_URL: 'https://bbpfkjucsabdfcmusqzu.supabase.co'
+          VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable__ZmWg6d1_m5xyTsFzqChGw_iMstPkSn'
+          VITE_VHPMS_ADMIN_EMAIL: 'vidmarsb18@gmail.com'
+          VITE_VHPMS_USER_EMAILS: ${{ vars.VITE_VHPMS_USER_EMAILS }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - run: sleep 15
+      - id: deployment
+        uses: actions/deploy-pages@v4
