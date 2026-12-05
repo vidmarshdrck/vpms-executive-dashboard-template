@@ -143,6 +143,8 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key only>
 
 Optional sign-in and SMS variables are listed in `.env.example` (`VITE_VHPMS_ADMIN_EMAIL`, `VITE_VHPMS_USER_EMAILS`, `VITE_VHPMS_AUTH_URL`, `VITE_VHPMS_SMS_URL`). Do not commit the admin email or any password.
 
+The public VE sample-data preview accepts `estatembo` by verifying the entered test password through the existing owner sign-in and then shows Esther's staff profile. It stores only the preview session marker, never the owner access token. This is a preview-only alias; before live use, provision Esther's own verified authentication identity and staff permissions.
+
 ## 7. Deploy on the VPS
 
 Build with `VITE_BASE_PATH=/vhpms/`. Publish `dist/` as a new release and keep the previous one.

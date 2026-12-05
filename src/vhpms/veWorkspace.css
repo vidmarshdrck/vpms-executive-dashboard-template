@@ -6,9 +6,6 @@
   min-width: 0;
   overflow-x: clip;
 }
-.vh-app .ve-preview-persona { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; max-width: 1200px; margin: 12px auto 0; padding: 7px 10px; border: 1px solid #cbdcf0; border-radius: 10px; color: #31597f; background: #f4f8ff; font-size: 12px; }
-.vh-app .ve-preview-persona button { padding: 5px 10px; border: 1px solid #b9cee7; border-radius: 7px; color: #1454a8; background: #fff; cursor: pointer; font: inherit; }
-.vh-app .ve-preview-persona button[aria-pressed="true"] { color: #fff; background: #1454a8; border-color: #1454a8; }
 .vh-app .ve-pages .slide-workspace,
 .vh-app .ve-pages .slide-viewport,
 .vh-app .ve-pages .slide-page {

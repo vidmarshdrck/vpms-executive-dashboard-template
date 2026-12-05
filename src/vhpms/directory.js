@@ -21,6 +21,7 @@ export const ACCOUNTS = [
   { username: 'nathan', name: 'Nathan', role: 'staff', dept: 'hr', agent: true },
   { username: 'daniel', name: 'Daniel', role: 'staff', dept: 'procurement', agent: true },
   { username: 'caleb', name: 'Caleb', role: 'staff', dept: 'safety', agent: true },
+  { username: 'estatembo', name: 'Esther Tembo', role: 'staff', dept: 'operations', unit: 'VE', title: 'Customer Service Manager' },
 ]
 
 export function roleLabel(role) {
@@ -153,7 +154,7 @@ export function isViewOnly(user) {
 }
 
 export function roleLine(user) {
-  const role = effectiveRoles(user).map(roleLabel).join(', ')
+  const role = user?.title || effectiveRoles(user).map(roleLabel).join(', ')
   const extra = [user?.unit, user?.agent ? 'AI agent' : null].filter(Boolean)
   return extra.length ? `${role} · ${extra.join(' · ')}` : role
 }

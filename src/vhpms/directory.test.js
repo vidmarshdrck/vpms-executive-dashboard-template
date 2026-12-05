@@ -30,6 +30,8 @@ test('shadrickvidmar is the owner with Administrator, General Manager, and HRD',
   assert.equal(owner.dept, 'hr')
   assert.equal(roleLine(findAccount('boaz')), 'Staff · AI agent')
   assert.equal(roleLine(findAccount('barnabas')), 'Department head · VE')
+  assert.equal(findAccount('estatembo').name, 'Esther Tembo')
+  assert.equal(roleLine(findAccount('estatembo')), 'Customer Service Manager · VE')
   assert.equal(homeView(findAccount('joseph')), 'department')
   assert.ok(managementLinks(owner).some((link) => link.id === 'gm'))
   assert.equal(managementLinks(findAccount('caleb')).some((link) => link.id === 'gm'), false)

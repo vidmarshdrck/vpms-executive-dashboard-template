@@ -8,6 +8,7 @@ import ActivitiesBoard from '../src/vhpms/ActivitiesBoard.jsx'
 import { emptyBooks } from '../src/vhpms/books.js'
 import { emptyActivities } from '../src/vhpms/activities.js'
 import { clearSession, readSession, saveSession, signIn } from '../src/vhpms/auth.js'
+import { signInVePreview } from '../src/vhpms/vePreviewAuth.js'
 import { buildWorkspace } from '../src/vhpms/veData.js'
 import { fundRows } from '../src/vhpms/veOperations.js'
 import { matchCustomerPayment, matchPlanExpense } from '../src/vhpms/veCustomerPayments.js'
@@ -80,7 +81,6 @@ const books = emptyBooks()
 books.entries = [{ id: 'local-1', businessId: 'vai', kind: 'expense', title: 'Browser expense line', group: 'Local', amount: 15, date: '2026-11-02', status: 'Paid' }]
 export function Harness() {
   const [auth, setAuth] = useState(() => readSession())
-  const [viewAsEsther, setViewAsEsther] = useState(false)
   const [view, setView] = useState(() => {
     const shot = new URLSearchParams(window.location.search).get('shot')
     if (window.location.hash === '#login' || shot === 'login') return 'login'
@@ -102,10 +102,10 @@ export function Harness() {
   const [menu, setMenu] = useState(false)
   const [composing, setComposing] = useState(false)
   const [activities, setActivities] = useState(() => emptyActivities())
-  const businessId = !viewAsEsther && new URLSearchParams(window.location.search).get('business') === 'vai' ? 'vai' : 've'
+  const isEsther = auth?.username === 'estatembo'
+  const businessId = !isEsther && new URLSearchParams(window.location.search).get('business') === 'vai' ? 'vai' : 've'
   const business = books.businesses.find((item) => item.id === businessId)
-  const previewUser = viewAsEsther ? { ...auth, name: 'Esther Tembo', role: 'staff', roles: ['staff'], dept: 'operations', unit: 'VE' } : auth
-  const previewBooks = viewAsEsther ? { ...books, businesses: books.businesses.filter((item) => item.id === 've') } : books
+  const previewBooks = isEsther ? { ...books, businesses: books.businesses.filter((item) => item.id === 've') } : books
   const model = buildWorkspace(sources, TODAY)
   model.preview = true
   model.budgets = budgets
@@ -134,9 +134,9 @@ export function Harness() {
     budget(values) { setBudgets((rows) => [...rows, { id: crypto.randomUUID(), month: `${values.month}-01`, category: values.category, actual_source: values.actual_source, planned_zmw: Number(values.planned_zmw) }]) },
     post(values, file) { if (['Story', 'Reel'].includes(values.post_format) && !file) throw new Error('Attach a photo or video.'); changeTable('marketing', (rows) => [...rows, { id: crypto.randomUUID(), date: values.scheduled_at.slice(0, 10), scheduled_at: values.scheduled_at, channel: values.channel, campaign: values.campaign, hook_used: values.caption, post_format: values.post_format, publication_status: 'planned', media_path: file ? URL.createObjectURL(file) : null }]) },
   }
-  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your existing VPMS sign-in. The preview uses sample records; edits reset on refresh.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signIn(values.username, values.password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) }); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
+  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your VPMS username and password. This preview uses sample records; edits reset on refresh.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signInVePreview(values.username, values.password, (username, password) => signIn(username, password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) })); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
   return createElement(Shell, {
-    user: previewUser,
+    user: auth,
     view,
     menu,
     setMenu,
@@ -148,15 +148,15 @@ export function Harness() {
     onOpen: (id) => { setView(id); setMenu(false) },
     onLive: () => {},
     onBack: () => setView('business'),
-    onBusiness: (id) => { if (viewAsEsther && id !== 've') return; setView('business'); setMenu(false) },
+    onBusiness: (id) => { if (isEsther && id !== 've') return; setView('business'); setMenu(false) },
     onRole: () => {},
   }, businessId === 'vai'
     ? createElement(BusinessWorkspace, { key: business.id, business, model: vaiModel, today: TODAY })
     : view === 'profile'
-    ? createElement(ProfilePage, { user: previewUser, onLogout: () => { clearSession(); try { sessionStorage.removeItem(PREVIEW_VIEW_KEY); sessionStorage.removeItem('vhpms-ve-tab') } catch { /* browser storage unavailable */ } setAuth(null); setView('login') } })
+    ? createElement(ProfilePage, { user: auth, onLogout: () => { clearSession(); try { sessionStorage.removeItem(PREVIEW_VIEW_KEY); sessionStorage.removeItem('vhpms-ve-tab') } catch { /* browser storage unavailable */ } setAuth(null); setView('login') } })
     : view === 'activities'
     ? createElement(ActivitiesBoard, { state: activities, composing, onChange: setActivities })
-    : createElement('div', null, createElement('div', { className: 've-preview-persona', role: 'group', 'aria-label': 'Preview persona' }, createElement('span', null, 'Preview as'), createElement('button', { type: 'button', 'aria-pressed': !viewAsEsther, onClick: () => setViewAsEsther(false) }, 'My account'), createElement('button', { type: 'button', 'aria-pressed': viewAsEsther, onClick: () => setViewAsEsther(true) }, 'Esther Tembo · customer service manager')), createElement(VeWorkspace, { business, model, today: TODAY, token: auth.token || '', previewActions })))
+    : createElement(VeWorkspace, { business, model, today: TODAY, token: auth.token || '', previewActions }))
 }
 
 createRoot(document.getElementById('root')).render(createElement(Harness))
