@@ -6,7 +6,7 @@ import { readTabIndex, saveTabIndex } from './tabLocation.js'
 import { PageFooter } from './Donut.jsx'
 import { VeFormat } from './veFormat.js'
 import { ColumnLabel, NavIcon } from './icons.jsx'
-import { categoryLabel, closingBalances, formatMoney as bankFormatMoney, formatRate, typicalPlanPrice } from './bankBudget.js'
+import { accountClosingBalance, categoryLabel, closingBalances, formatMoney as bankFormatMoney, formatRate, typicalPlanPrice } from './bankBudget.js'
 import { StandardMarketing, StandardOverview } from './businessPanels.jsx'
 import { glanceFromVe } from './businessSources.js'
 import { useReportingPeriod } from './TimeframePopover.jsx'
@@ -815,6 +815,13 @@ function Funds({ model, token, onCreated, previewActions }) {
     const amounts = summaries.filter((item) => Math.abs(item.totals[kind]) >= 0.005).map((item) => displayMoney(item.totals[kind], item.currency))
     return { primary: amounts[0] || formatK(0), extra: amounts.slice(1).join(' · ') }
   }
+  const balanceEnd = periodBounds(period).end
+  const accountBalances = model.bankAccounts.map((account) => ({ currency: account.currency || 'ZMW', amount: accountClosingBalance(account, model.bankTransactions, balanceEnd) }))
+  const balanceCurrencies = [...new Set(accountBalances.map((item) => item.currency))].sort((a, b) => (a === 'ZMW' ? -1 : b === 'ZMW' ? 1 : a.localeCompare(b)))
+  const remaining = balanceCurrencies.map((currency) => {
+    const mine = accountBalances.filter((item) => item.currency === currency)
+    return mine.some((item) => item.amount == null) ? `${currency} balance unavailable` : displayMoney(mine.reduce((sum, item) => sum + item.amount, 0), currency)
+  })
   const calendarRowCount = calendarGroups.reduce((sum, month) => sum + month.dates.reduce((count, day) => count + day.rows.length, 0), 0)
   const calendarBounds = periodBounds(period)
   const calendarHasPlanned = [...expectedByDay.keys()].some((date) => date >= calendarBounds.start && date <= calendarBounds.end)
@@ -832,7 +839,7 @@ function Funds({ model, token, onCreated, previewActions }) {
       {!ordersReadable && <Message>{accessMessage(model.access.orders, '', COPY.ordersBlocked)}</Message>}
       {!expensesReadable && <Message>{accessMessage(model.access.expenses, '', COPY.expensesBlocked)}</Message>}
       {!bankReadable && <Message>{accessMessage(model.access.bankTransactions, '', COPY.bankTxnsBlocked)}</Message>}
-      {ordersReadable && expensesReadable && bankReadable && <section className="ve-funds-summary-group" aria-label={`Transaction summary for ${period.label}`}><p className="ve-funds-summary-caption">{period.label}</p><div className="ve-summary ve-funds-summary"><Tile label="Income" value={summaryAmount('income').primary} detail={[summaryAmount('income').extra, `${summaryCounts.income} transactions`].filter(Boolean).join(' · ')} /><Tile label="Expenses" value={summaryAmount('expenses').primary} detail={[summaryAmount('expenses').extra, `${summaryCounts.expenses} transactions`].filter(Boolean).join(' · ')} /><Tile label="Transfers" value={summaryAmount('transfers').primary} detail={[summaryAmount('transfers').extra, `${summaryCounts.transfers} transfers`].filter(Boolean).join(' · ')} /><Tile label="Net movement" value={summaryAmount('net').primary} detail={[summaryAmount('net').extra, `${summaryCounts.total} total transactions`].filter(Boolean).join(' · ')} /></div></section>}
+      {ordersReadable && expensesReadable && bankReadable && <section className="ve-funds-summary-group" aria-label={`Transaction summary for ${period.label}`}><p className="ve-funds-summary-caption">{period.label}</p><div className="ve-summary ve-funds-summary"><Tile label="Income" value={summaryAmount('income').primary} detail={[summaryAmount('income').extra, `${summaryCounts.income} transactions`].filter(Boolean).join(' · ')} /><Tile label="Expenses" value={summaryAmount('expenses').primary} detail={[summaryAmount('expenses').extra, `${summaryCounts.expenses} transactions`].filter(Boolean).join(' · ')} /><Tile label="Transfers" value={summaryAmount('transfers').primary} detail={[summaryAmount('transfers').extra, `${summaryCounts.transfers} transfers`].filter(Boolean).join(' · ')} /><Tile label="Net amount remaining" value={remaining[0] || '—'} detail={[...remaining.slice(1), `${summaryCounts.total} total transactions`].filter(Boolean).join(' · ')} /></div></section>}
       <Panel title="Transactions" action={viewSwitch} note={view === 'Table' ? 'Click a row to edit its amount, account, transaction ID, category, date, family and slot.' : null}>
       {view === 'Table' && allRows.length ? <><div className="ve-customer-controls"><SearchField id="ve-funds-search" label="Search transactions" placeholder="Search details, family or reference" value={query} onChange={setQuery} /><label className="ve-filter"><span className="sr-only">Category</span><select aria-label="Filter transactions by category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label></div><DataTable rows={visibleRows} empty="No transactions match these filters." onRow={(row) => { setSelectedTxn(row); setEditError('') }} columns={[
         { key: 'date', label: 'Date', cell: (row) => paymentDate(row.date) },
