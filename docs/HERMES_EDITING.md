@@ -110,7 +110,7 @@ Rules:
 
 Income on Overview combines recorded order income and ZMW bank income in the selected period, deduplicating matching transaction IDs. Expenses combine recorded expenses and bank debits in the same way. Profit generated is income minus expenses. Balance on hand is the closing bank balance: the latest `ve_bank_transactions.balance` on or before the period end, summed per currency, or the opening balance when that account has no earlier transaction. With no bank account the tile says “No bank account connected”. When the bank tables are blocked, the tile shows the same dash as a blocked income tile and the note “Bank accounts are not visible to this account.” or “Bank transactions are not visible to this account.” There is no separate profit ledger.
 
-Last payment for a customer comes from the latest linked order or fund income. New fund income stores `customer_id` when an existing customer is chosen; legacy entries are matched by a unique exact customer name or the customer’s linked bank transaction ID. Combo payments are split across products and months in the profile without splitting the bank transaction.
+Last payment for a customer comes from the latest linked order or fund income. New fund income stores `customer_id` when an existing customer is chosen; legacy entries are matched by a unique exact customer name or the customer’s linked bank transaction ID. Combo payments are split across products and months in the profile without splitting the bank transaction. New linked fund income also records `due_at_payment`, so its early/late day count survives later renewal-date edits; older payments without a due-date snapshot remain estimates.
 
 ## 5. Checks
 

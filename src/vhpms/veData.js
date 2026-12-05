@@ -19,7 +19,7 @@ export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_use
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
 export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,provider_cost_usd,is_active,activation_transaction_id,activation_bank_transaction_id'
 export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,reported_balance,cards,created_at'
-export const BANK_TXN_COLUMNS = 'id,account_id,customer_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
+export const BANK_TXN_COLUMNS = 'id,account_id,customer_id,due_at_payment,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
 export const AGENT_COLUMNS = 'aaid,name,phone,email'
 
 export const COPY = {
@@ -431,6 +431,7 @@ function mapBankTransaction(row) {
     id: String(row.id ?? ''),
     accountId: String(row.account_id || ''),
     customerId: String(row.customer_id || ''),
+    dueAtPayment: isoDate(row.due_at_payment),
     date: isoDate(row.txn_date),
     description: String(row.description || '').trim(),
     reference: String(row.reference || '').trim(),

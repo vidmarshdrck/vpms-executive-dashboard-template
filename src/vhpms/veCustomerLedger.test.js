@@ -19,3 +19,10 @@ test('fund income links a unique payer and allocates a combo across products and
   assert.equal(customerPaymentRows(customer, [], bank, [customer, { id: 'C2', name: 'Sample Payer' }], products).length, 0)
   assert.equal(customerPaymentRows(customer, [], [{ ...bank[0], customerId: 'C1' }], [customer, { id: 'C2', name: 'Sample Payer' }], products).length, 4)
 })
+
+test('a fund payment retains its original due date when the profile due date changes', () => {
+  const customer = { id: 'C1', name: 'Sample Payer', dueDate: '2027-05-10' }
+  const bank = [{ id: 'B2', customerId: 'C1', date: '2026-12-05', amount: 200, category: 'Netflix 4KHD', description: 'Sample Payer', reference: 'TEST-2', monthsPaid: 2, dueAtPayment: '2026-12-10' }]
+  const rows = customerPaymentRows(customer, [], bank, [customer], [{ name: 'Netflix 4KHD', price: 100 }])
+  assert.deepEqual(rows.map((row) => row.timing), ['5 days early', '36 days early'])
+})

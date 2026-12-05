@@ -23,7 +23,7 @@ export function customerPaymentRows(customer, income, bankTransactions = [], cus
     return names.map((part, index) => {
       const cents = index === names.length - 1 ? Math.round(bank.amount * 100) - allocated : Math.round(bank.amount * 100 * weights[index] / totalWeight)
       allocated += cents
-      return { id: `bank-${bank.id}-${index}`, cid: customer.id, date: bank.date, txnAt: bank.txnAt, category: part, amount: cents / 100, months: bank.monthsPaid, reference: bank.reference }
+      return { id: `bank-${bank.id}-${index}`, cid: customer.id, date: bank.date, txnAt: bank.txnAt, category: part, amount: cents / 100, months: bank.monthsPaid, reference: bank.reference, dueAtPayment: bank.dueAtPayment }
     })
   })
   const payments = [...recorded, ...bankPayments]
@@ -34,8 +34,9 @@ export function customerPaymentRows(customer, income, bankTransactions = [], cus
     const months = Number.isInteger(payment.months) && payment.months > 0 && payment.months <= 36 ? payment.months : 1
     const totalCents = Math.round(payment.amount * 100)
     const baseCents = Math.floor(totalCents / months)
-    const estimatedFirstDue = payment.date === latestDate && (payment.reference || payment.id) === latestKey && /^\d{4}-\d{2}-\d{2}$/.test(customer?.dueDate || '')
-      ? monthlyDate(customer.dueDate, -months) : ''
+    const estimatedFirstDue = /^\d{4}-\d{2}-\d{2}$/.test(payment.dueAtPayment || '') ? payment.dueAtPayment
+      : payment.date === latestDate && (payment.reference || payment.id) === latestKey && /^\d{4}-\d{2}-\d{2}$/.test(customer?.dueDate || '')
+        ? monthlyDate(customer.dueDate, -months) : ''
     return Array.from({ length: months }, (_, index) => {
       const dueDate = estimatedFirstDue ? monthlyDate(estimatedFirstDue, index) : ''
       const days = dueDate ? dayDifference(payment.date, dueDate) : null

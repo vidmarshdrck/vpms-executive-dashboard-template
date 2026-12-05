@@ -1,6 +1,7 @@
 -- Stage for the next deployed VE update. Apply before the new dashboard code.
 ALTER TABLE public.ve_bank_transactions
-  ADD COLUMN IF NOT EXISTS customer_id text REFERENCES public.customers(cid) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS customer_id text REFERENCES public.customers(cid) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS due_at_payment date;
 CREATE INDEX IF NOT EXISTS ve_bank_transactions_customer_id_idx
   ON public.ve_bank_transactions(customer_id) WHERE customer_id IS NOT NULL;
 
@@ -35,6 +36,7 @@ BEGIN
     description = first_row ->> 'description',
     reference = first_row ->> 'reference',
     customer_id = first_row ->> 'customer_id',
+    due_at_payment = (first_row ->> 'due_at_payment')::date,
     category = first_row ->> 'category',
     family_account_id = first_row ->> 'family_account_id',
     slot_no = (first_row ->> 'slot_no')::smallint,
@@ -53,14 +55,15 @@ BEGIN
       IF NOT FOUND THEN RAISE EXCEPTION 'Transfer partner could not be removed'; END IF;
     END IF;
   ELSIF sibling_id IS NULL THEN
-    INSERT INTO public.ve_bank_transactions (account_id, customer_id, txn_date, txn_at, amount, description, reference, category, family_account_id, slot_no, months_paid, transfer_group, orig_amount_usd, fx_rate, fx_quoted_at, fx_source, fx_evidence)
-    VALUES ((second_row ->> 'account_id'), second_row ->> 'customer_id', (second_row ->> 'txn_date')::date, (second_row ->> 'txn_at')::timestamptz, (second_row ->> 'amount')::numeric, second_row ->> 'description', second_row ->> 'reference', second_row ->> 'category', second_row ->> 'family_account_id', (second_row ->> 'slot_no')::smallint, (second_row ->> 'months_paid')::smallint, (second_row ->> 'transfer_group')::uuid, (second_row ->> 'orig_amount_usd')::numeric, (second_row ->> 'fx_rate')::numeric, (second_row ->> 'fx_quoted_at')::timestamptz, second_row ->> 'fx_source', second_row ->> 'fx_evidence');
+    INSERT INTO public.ve_bank_transactions (account_id, customer_id, due_at_payment, txn_date, txn_at, amount, description, reference, category, family_account_id, slot_no, months_paid, transfer_group, orig_amount_usd, fx_rate, fx_quoted_at, fx_source, fx_evidence)
+    VALUES ((second_row ->> 'account_id'), second_row ->> 'customer_id', (second_row ->> 'due_at_payment')::date, (second_row ->> 'txn_date')::date, (second_row ->> 'txn_at')::timestamptz, (second_row ->> 'amount')::numeric, second_row ->> 'description', second_row ->> 'reference', second_row ->> 'category', second_row ->> 'family_account_id', (second_row ->> 'slot_no')::smallint, (second_row ->> 'months_paid')::smallint, (second_row ->> 'transfer_group')::uuid, (second_row ->> 'orig_amount_usd')::numeric, (second_row ->> 'fx_rate')::numeric, (second_row ->> 'fx_quoted_at')::timestamptz, second_row ->> 'fx_source', second_row ->> 'fx_evidence');
   ELSE
     UPDATE public.ve_bank_transactions SET
       account_id = (second_row ->> 'account_id'), txn_date = (second_row ->> 'txn_date')::date,
       txn_at = (second_row ->> 'txn_at')::timestamptz, amount = (second_row ->> 'amount')::numeric,
       description = second_row ->> 'description', reference = second_row ->> 'reference',
       customer_id = second_row ->> 'customer_id',
+      due_at_payment = (second_row ->> 'due_at_payment')::date,
       category = second_row ->> 'category', family_account_id = second_row ->> 'family_account_id',
       slot_no = (second_row ->> 'slot_no')::smallint,
       months_paid = (second_row ->> 'months_paid')::smallint,

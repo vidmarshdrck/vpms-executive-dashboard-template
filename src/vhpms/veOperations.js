@@ -53,7 +53,7 @@ export function fundRows(input, accounts) {
   const reference = required(input.reference || input.description, 'Transaction ID')
   const products = Array.isArray(input.products) ? input.products.filter(Boolean) : []
   const description = direction === 'income' ? String(input.payer_name || '').trim() || reference : direction === 'expense' && input.category === 'Other' ? required(input.expense_detail, 'Expense detail') : reference
-  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, reference, customer_id: direction === 'income' ? String(input.payer_cid || '').trim() || null : null, family_account_id: family, slot_no: slot }
+  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, reference, customer_id: direction === 'income' ? String(input.payer_cid || '').trim() || null : null, due_at_payment: direction === 'income' && /^\d{4}-\d{2}-\d{2}$/.test(String(input.payer_due_date || '')) ? input.payer_due_date : null, family_account_id: family, slot_no: slot }
   if (direction !== 'transfer') {
     if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
     const months = Number(input.months_paid == null || input.months_paid === '' ? 1 : input.months_paid)
