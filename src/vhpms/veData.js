@@ -1,23 +1,25 @@
 import { createClient } from '@supabase/supabase-js'
 import { ownerDisplayFor } from './veOwnerDisplay.js'
 import { validReconciliation } from './veEvidence.js'
-import { closingBalances, projectBudget } from './bankBudget.js'
+import { accountClosingBalance, closingBalances, projectBudget } from './bankBudget.js'
 import { formatAmount } from './workspaceCharts.js'
 import { slicesBy } from './books.js'
 import { monthLabel } from './fundsMonth.js'
+import { memberBilling } from './veMemberBilling.js'
+import { veProductName } from './veProductName.js'
 import { dateInPeriod, periodBounds } from './reportingPeriod.js'
 export { VE_UPCOMING } from './veUpcoming.js'
 
-export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5'
-export const CUSTOMER_COLUMNS = 'cid,name,phone,products,status,total_spent,due_date,date_joined'
-export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status'
-export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee'
-export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac'
+export const FAMILY_COLUMNS = 'fid,aaid,product,due_date,paid_status,slots_total,slots_taken,slot_1,slot_2,slot_3,slot_4,slot_5,email,owner_phone,whatsapp_link,activity_status'
+export const CUSTOMER_COLUMNS = 'cid,name,nickname,phone,email,products,status,total_spent,due_date,date_joined,whatsapp_link,payment_transaction_id,payment_bank_transaction_id,payment_products'
+export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status,fund_account_id,transaction_id,txn_at,family_account_id,slot_no'
+export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee,fund_account_id,transaction_id,txn_at,slot_no,months'
+export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
-export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active'
-export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,created_at'
-export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate'
-export const AGENT_COLUMNS = 'aaid,name'
+export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active,activation_transaction_id,activation_bank_transaction_id'
+export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,reported_balance,cards,created_at'
+export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
+export const AGENT_COLUMNS = 'aaid,name,phone,email'
 
 export const COPY = {
   signedOut: 'Sign in to see these records.',
@@ -74,9 +76,9 @@ function amountOrZero(value) {
 }
 
 function productList(value) {
-  if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean).join(', ')
+  if (Array.isArray(value)) return value.map(veProductName).filter(Boolean).join(', ')
   const text = String(value || '').trim()
-  return text
+  return text.split(',').map(veProductName).filter(Boolean).join(', ')
 }
 
 export function accountActivity(dueDate, today) {
@@ -134,9 +136,15 @@ function mapCustomer(row) {
   return {
     id: String(row.cid || ''),
     name: String(row.name || '').trim() || 'Unnamed customer',
+    nickname: String(row.nickname || '').trim(),
     phone: String(row.phone || '').trim(),
+    email: String(row.email || '').trim(),
+    whatsappLink: String(row.whatsapp_link || '').trim(),
     dueDate: isoDate(row.due_date) || 'Not dated',
     joined: isoDate(row.date_joined),
+    paymentTransactionId: String(row.payment_transaction_id || ''),
+    paymentBankTransactionId: row.payment_bank_transaction_id == null ? '' : String(row.payment_bank_transaction_id),
+    paymentProducts: Array.isArray(row.payment_products) ? row.payment_products.map((name) => String(name).trim()).filter(Boolean) : [],
     products: productList(row.products) || 'None',
     status: String(row.status || '').trim() || 'Unspecified',
     totalSpent: amountOrZero(row.total_spent),
@@ -157,7 +165,12 @@ export function whatsappNumber(phone) {
 export function whatsappHref(customer) {
   const number = whatsappNumber(customer?.phone)
   if (!number) return ''
-  const text = `Hello ${customer.name}, this is a reminder to renew ${customer.products}. Payment is due ${customer.dueDate}.`
+  const products = String(customer.products || '').toLowerCase()
+  const isCombo = products.split(',').filter((part) => part.trim()).length > 1
+  const greeting = isCombo ? 'Heyy baller😏😏' : products.includes('netflix') ? 'Heyy movie lover😏😏' : products.includes('apple music') ? 'Heyy iphone user😏😏' : 'Heyy you😏😏'
+  const label = isCombo ? 'Combo subscription' : products.includes('netflix') ? 'Netflix 4KHD' : products.includes('apple music') ? 'Apple Music' : products.includes('spotify') ? 'SPOTIFY' : products.includes('prime') ? 'Prime video' : customer.products || 'subscription'
+  const subject = isCombo ? '*Combo subscription*' : `*${label}* subscription`
+  const text = `${greeting} Just a friendly reminder that your ${subject} is due. Let’s keep your profile active and connected! 🎉`
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
 }
 
@@ -173,7 +186,7 @@ export function filterCustomers(rows, { status = 'All', query = '' } = {}) {
   return rows.filter((row) => {
     if (status && status !== 'All' && row.status !== status) return false
     if (!terms.length) return true
-    const haystack = [row.name, row.phone, row.products, row.id].join(' ').toLowerCase()
+    const haystack = [row.name, row.nickname, row.phone, row.products, row.id].join(' ').toLowerCase()
     return terms.some((term) => haystack.includes(term))
   })
 }
@@ -187,6 +200,53 @@ export function financeSummary(income, expenses, access = {}) {
   const expenseTotal = readable(access.expenses) ? expenses.reduce((sum, row) => sum + row.amount, 0) : null
   const surplus = incomeTotal != null && expenseTotal != null ? incomeTotal - expenseTotal : null
   return { expenses: expenseTotal, income: incomeTotal, balance: surplus, profit: surplus }
+}
+
+function financeReference(row) {
+  const reference = String(row.reference || '').trim().toLowerCase()
+  if (!reference) return ''
+  return reference === 'cash' ? `${reference}:${row.date}` : reference
+}
+
+export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, access = {}) {
+  const bankReadable = readable(access.bankTransactions) && readable(access.bankAccounts)
+  const currencies = new Map((bankAccounts || []).map((row) => [row.id, row.currency]))
+  const ledger = bankReadable ? (bankTransactions || []).filter((row) =>
+    !row.transferGroup && !/^(transfer|transfer_in|internal_transfer_out|transferring)$/i.test(row.category)
+    && row.amount !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(row.date)
+    && (currencies.get(row.accountId) === 'ZMW' || (currencies.get(row.accountId) === 'USD' && row.fxRate > 0))) : []
+  const incomeReferences = new Set(ledger.filter((row) => row.amount > 0).map(financeReference).filter(Boolean))
+  const expenseReferences = new Set(ledger.filter((row) => row.amount < 0).map(financeReference).filter(Boolean))
+  const incomeRows = readable(access.orders) ? (income || []).filter((row) => !incomeReferences.has(financeReference(row))) : []
+  const expenseRows = readable(access.expenses) ? (expenses || []).filter((row) => !expenseReferences.has(financeReference(row))) : []
+  for (const row of ledger) {
+    const amount = Math.abs(row.amount) * (currencies.get(row.accountId) === 'USD' ? row.fxRate : 1)
+    const movement = { id: `bank-${row.id}`, date: row.date, kind: row.amount > 0 ? 'income' : 'expense', title: row.description || row.category, category: row.category, amount, reference: row.reference, familyAccountId: row.familyAccountId }
+    if (row.amount > 0) incomeRows.push(movement)
+    else expenseRows.push(movement)
+  }
+  return {
+    incomeRows, expenseRows,
+    incomeReadable: readable(access.orders) || bankReadable,
+    expenseReadable: readable(access.expenses) || bankReadable,
+  }
+}
+
+export function ownerLifetimeValues(accounts, incomeRows, sourceIncome = []) {
+  const familyOwner = new Map((accounts || []).map((account) => [String(account.id), account.agentId || `family:${account.id}`]))
+  const totals = new Map()
+  for (const payment of incomeRows || []) {
+    if (!(Number(payment.amount) > 0)) continue
+    let owner = familyOwner.get(String(payment.familyAccountId || ''))
+    if (!owner && payment.reference) {
+      const matchingOwners = new Set((sourceIncome || [])
+        .filter((row) => financeReference(row) === financeReference(payment) && row.familyAccountId)
+        .map((row) => familyOwner.get(String(row.familyAccountId))).filter(Boolean))
+      if (matchingOwners.size === 1) owner = [...matchingOwners][0]
+    }
+    if (owner) totals.set(owner, Math.round(((totals.get(owner) || 0) + Number(payment.amount)) * 100) / 100)
+  }
+  return totals
 }
 
 export function latestPayments(orders) {
@@ -208,28 +268,32 @@ export function personName(value) {
   return name
 }
 
-function mapAccount(row, customers, today, agents) {
+function mapAccount(row, customers, today, agents, orders, bankTransactions) {
   const byId = new Map(customers.map((customer) => [customer.id, customer]))
   const members = [1, 2, 3, 4, 5].flatMap((slot) => {
     const cid = String(row[`slot_${slot}`] || '').trim()
     if (!cid) return []
     const customer = byId.get(cid)
-    return [{ slot, cid, name: customer?.name || cid, unmatched: !customer, lastPayment: customer?.lastPayment || null }]
+    return [{ slot, cid, name: customer?.name || cid, unmatched: !customer, lastPayment: customer?.lastPayment || null, ...memberBilling(customer, String(row.product || ''), orders, bankTransactions) }]
   })
-  const recordedEmail = String(row.email || '').trim()
+  const recordedEmail = String(row.email || agents.get(String(row.aaid || '').trim())?.email || '').trim()
   const agentId = String(row.aaid || '').trim()
   // The account agent is the family-account owner. Slot customers are members.
   // Adjust this lookup when the owner sends the connected-account list.
-  const holder = personName(agents.get(agentId))
+  const holder = personName(agents.get(agentId)?.name)
   return {
     id: String(row.fid ?? ''),
-    plan: String(row.product || '').trim() || 'Unspecified plan',
+    plan: veProductName(row.product) || 'Unspecified plan',
     dueDate: isoDate(row.due_date) || 'Not dated',
-    activity: accountActivity(row.due_date, today),
+    activity: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : accountActivity(row.due_date, today),
+    activityOverride: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : '',
     paidStatus: String(row.paid_status || '').trim() || 'Unspecified',
     slotsTotal: Number(row.slots_total) || 0,
     slotsTaken: Number(row.slots_taken) || 0,
     email: recordedEmail.includes('@') ? recordedEmail : '',
+    phone: String(row.owner_phone || agents.get(agentId)?.phone || '').trim(),
+    whatsappLink: String(row.whatsapp_link || '').trim(),
+    agentId,
     owner: holder || 'Not recorded',
     names: members.map((member) => member.name).join(', '),
     agent: holder,
@@ -275,9 +339,14 @@ function mapIncome(row, customers) {
     date: isoDate(row.date),
     kind: 'income',
     title: customer?.name || (cid ? cid : 'Order'),
-    category: String(row.product || '').trim() || 'Unspecified',
+    category: veProductName(row.product) || 'Unspecified',
     status: String(row.status || '').trim() || 'Unspecified',
     amount: amountOrZero(row.amount),
+    accountId: String(row.fund_account_id || ''),
+    reference: String(row.transaction_id || ''),
+    txnAt: String(row.txn_at || ''),
+    familyAccountId: String(row.family_account_id || ''),
+    slot: row.slot_no == null ? null : Number(row.slot_no),
     months: row.months == null || row.months === '' ? null : Number(row.months),
   }
 }
@@ -291,7 +360,12 @@ function mapExpense(row) {
     category: String(row.category || '').trim() || 'Unspecified',
     status: String(row.status || '').trim() || 'Unspecified',
     amount: amountOrZero(row.amount),
+    accountId: String(row.fund_account_id || ''),
+    reference: String(row.transaction_id || ''),
+    txnAt: String(row.txn_at || ''),
+    slot: row.slot_no == null ? null : Number(row.slot_no),
     familyAccountId: row.family_account_id == null ? '' : String(row.family_account_id),
+    months: row.months == null || row.months === '' ? null : Number(row.months),
   }
 }
 
@@ -299,7 +373,9 @@ function mapPost(row, today) {
   const date = isoDate(row.date)
   const post = [row.campaign, row.hook_used, row.cta_used].map((item) => String(item || '').trim()).filter(Boolean).join(' · ') || 'Untitled post'
   let status = 'Recorded'
-  if (date && date > today) status = 'Scheduled'
+  if (row.publication_status === 'planned') status = 'Scheduled'
+  else if (row.publication_status === 'published') status = 'Published'
+  else if (date && date > today) status = 'Scheduled'
   else if (date && date <= today) status = 'Published'
   return {
     id: `post-${row.id}`,
@@ -307,6 +383,9 @@ function mapPost(row, today) {
     channel: String(row.channel || '').trim() || 'Unspecified',
     post,
     status,
+    scheduledAt: String(row.scheduled_at || ''),
+    format: String(row.post_format || ''),
+    mediaPath: String(row.media_path || ''),
   }
 }
 
@@ -335,6 +414,8 @@ function mapBankAccount(row) {
     currency: String(row.currency || '').trim() || 'ZMW',
     last4: lastFourDigits(row.account_last4),
     openingBalance: parseAmount(row.opening_balance),
+    reportedBalance: parseAmount(row.reported_balance),
+    cards: Array.isArray(row.cards) ? row.cards : [],
   }
 }
 
@@ -350,19 +431,29 @@ function mapBankTransaction(row) {
     category: String(row.category || '').trim() || 'other',
     origAmountUsd: parseAmount(row.orig_amount_usd),
     fxRate: parseAmount(row.fx_rate),
+    txnAt: String(row.txn_at || ''),
+    familyAccountId: row.family_account_id == null ? '' : String(row.family_account_id),
+    slot: row.slot_no == null ? null : Number(row.slot_no),
+    fxQuotedAt: String(row.fx_quoted_at || ''),
+    monthsPaid: row.months_paid == null ? null : Number(row.months_paid),
+    fxSource: String(row.fx_source || ''),
+    fxEvidence: String(row.fx_evidence || ''),
+    transferGroup: String(row.transfer_group || ''),
   }
 }
 
 function mapProduct(row) {
   return {
     id: String(row.id || row.name || ''),
-    name: String(row.name || '').trim() || 'Unnamed plan',
+    name: veProductName(row.name) || 'Unnamed plan',
     category: String(row.category || '').trim() || 'Unspecified',
     shared: row.is_shared_plan === true,
     slots: row.slots_per_account == null ? null : Number(row.slots_per_account),
     months: row.default_months == null ? null : Number(row.default_months),
     price: parseAmount(row.price_zmw),
     active: row.is_active !== false,
+    activationTransactionId: String(row.activation_transaction_id || ''),
+    activationBankTransactionId: row.activation_bank_transaction_id == null ? '' : String(row.activation_bank_transaction_id),
   }
 }
 
@@ -394,14 +485,7 @@ export function paymentAccountName(account) {
 }
 
 function currentBalance(account, transactions) {
-  const mine = (transactions || []).filter((row) => row.accountId === account.id)
-  const dated = mine.filter((row) => row.date && row.balance != null).sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }))
-  if (dated.length) return dated.at(-1).balance
-  if (account.openingBalance != null) {
-    const flow = mine.reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
-    return account.openingBalance + flow
-  }
-  return null
+  return accountClosingBalance(account, transactions)
 }
 
 // Money accounts VE already stores for taking payment. Rows come only from
@@ -412,7 +496,9 @@ export function paymentAccounts(bankAccounts, bankTransactions) {
     name: paymentAccountName(account),
     currency: account.currency || 'ZMW',
     last4: lastFourDigits(account.last4),
-    balance: currentBalance(account, bankTransactions),
+    balance: account.reportedBalance ?? currentBalance(account, bankTransactions),
+    bank: account.bank,
+    cards: account.cards || [],
   }))
 }
 
@@ -426,10 +512,10 @@ export function movementDescription(title, category) {
 export function fundMovements(income, expenses) {
   const rows = []
   for (const row of income || []) {
-    rows.push({ id: row.id, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0) })
+    rows.push({ id: row.id, cid: row.cid, date: row.date, description: movementDescription(row.title, row.category), direction: 'in', amount: Math.abs(Number(row.amount) || 0), months: row.months, accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, familyAccountId: row.familyAccountId, slot: row.slot })
   }
   for (const row of expenses || []) {
-    rows.push({ id: row.id, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0) })
+    rows.push({ id: row.id, familyAccountId: row.familyAccountId, date: row.date, description: movementDescription(row.title, row.category), direction: 'out', amount: Math.abs(Number(row.amount) || 0), months: row.months, accountId: row.accountId, category: row.category, reference: row.reference, txnAt: row.txnAt, slot: row.slot })
   }
   return rows.filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date))
 }
@@ -563,7 +649,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     for (const row of agentSource.rows) {
       const id = String(row.aaid || '').trim()
       const name = String(row.name || '').trim()
-      if (id && name) agents.set(id, name)
+      if (id && name) agents.set(id, { name, phone: row.phone, email: row.email })
     }
   }
   const reconciliationSource = sources.reconciliation || { access: 'empty', rows: [] }
@@ -574,7 +660,7 @@ export function buildWorkspace(sources, today = todayIso()) {
   const displaySnapshot = ownerDisplayFor(sources, reconciliation)
   // Finance inputs stay purely source/date-derived, regardless of display evidence.
   const sourceAccounts = sources.familyAccounts.access === 'ok'
-    ? sources.familyAccounts.rows.map(row => mapAccount(row, customers, today, agents)) : []
+    ? sources.familyAccounts.rows.map(row => mapAccount(row, customers, today, agents, sources.orders.access === 'ok' ? sources.orders.rows : [], sources.bankTransactions?.access === 'ok' ? sources.bankTransactions.rows : [])) : []
   const sourceIds = new Set(sourceAccounts.map(account => Number(account.id)))
   const completeSource = sourceAccounts.length === 18 && sourceIds.size === 18
     && Array.from({ length: 18 }, (_, i) => i + 1).every(id => sourceIds.has(id))
@@ -583,7 +669,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     if (displaySnapshot) return {
       ...account,
       sourceActivity: account.activity,
-      activity: displaySnapshot.active.includes(Number(account.id)) ? 'Active' : 'Inactive',
+      activity: account.activityOverride || (displaySnapshot.active.includes(Number(account.id)) ? 'Active' : 'Inactive'),
       activitySource: `Owner-confirmed · 14/11/2026 · Display only (v${displaySnapshot.version}) · Date-derived: ${account.activity}`,
     }
     const confirmed = operationalActivity?.confirmed_activity?.[account.id]
@@ -591,7 +677,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     return {
       ...account,
       sourceActivity: account.activity,
-      activity: ['Active', 'Inactive'].includes(confirmed) ? confirmed : ['Active', 'Inactive'].includes(preserved) ? preserved : account.activity,
+      activity: account.activityOverride || (['Active', 'Inactive'].includes(confirmed) ? confirmed : ['Active', 'Inactive'].includes(preserved) ? preserved : account.activity),
       activitySource: ['Active', 'Inactive'].includes(confirmed) ? `Owner-confirmed · ${operationalActivity.as_of}` : 'Preserved · not owner-confirmed',
     }
   })
@@ -606,6 +692,18 @@ export function buildWorkspace(sources, today = todayIso()) {
   const bankTxnSource = sources.bankTransactions || { access: 'empty', rows: [] }
   const bankAccounts = bankSource.access === 'ok' ? bankSource.rows.map(mapBankAccount).sort((a, b) => a.currency.localeCompare(b.currency) || a.label.localeCompare(b.label)) : []
   const bankTransactions = bankTxnSource.access === 'ok' ? bankTxnSource.rows.map(mapBankTransaction) : []
+  const financeRows = veFinanceRows(income, expenses, bankTransactions, bankAccounts, {
+    orders: sources.orders.access, expenses: sources.expenses.access,
+    bankTransactions: bankTxnSource.access, bankAccounts: bankSource.access,
+  })
+  const ownerLtv = ownerLifetimeValues(accounts, financeRows.incomeRows, income)
+  for (const account of accounts) account.ownerLtv = ownerLtv.get(account.agentId || `family:${account.id}`) ?? null
+  const bankById = new Map(bankTransactions.map((row) => [row.id, row]))
+  for (const customer of customers) {
+    const payment = bankById.get(customer.paymentBankTransactionId)
+    if (!payment || payment.amount <= 0) continue
+    if (!customer.lastPayment || payment.date > customer.lastPayment.date) customer.lastPayment = { date: payment.date, amount: payment.amount }
+  }
   const connected = new Set(accounts.flatMap((account) => account.members.map((member) => member.cid)))
   return {
     today,
@@ -625,6 +723,7 @@ export function buildWorkspace(sources, today = todayIso()) {
       bankTransactions: bankTxnSource.access,
     },
     accounts,
+    accountAgents: [...agents].map(([id, agent]) => ({ id, ...agent })),
     activeAccounts,
     inactiveAccounts,
     customers,
@@ -635,6 +734,7 @@ export function buildWorkspace(sources, today = todayIso()) {
     products,
     bankAccounts,
     bankTransactions,
+    financeRows,
     // Display activity must not silently rewrite the existing finance projection.
     budget: projectBudget({ activeAccounts: sourceAccounts.filter(account => account.activity === 'Active'), transactions: bankTransactions }),
     weeks: weeklyBudget(expenses),
@@ -647,7 +747,7 @@ export function buildWorkspace(sources, today = todayIso()) {
       inactive: inactiveAccounts.length,
       connected: connected.size,
       openSlots: accounts.reduce((sum, account) => sum + Math.max(account.slotsTotal - account.members.length, 0), 0),
-      finance: financeSummary(income, expenses, { orders: sources.orders.access, expenses: sources.expenses.access }),
+      finance: financeSummary(financeRows.incomeRows, financeRows.expenseRows, { orders: financeRows.incomeReadable ? 'ok' : 'blocked', expenses: financeRows.expenseReadable ? 'ok' : 'blocked' }),
     },
     slices: {
       income: slicesBy(income.map((row) => ({ group: row.category, amount: row.amount })), 'group'),

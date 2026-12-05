@@ -12,7 +12,7 @@ import { CORE_BUSINESS_IDS, buildAdapterModel } from './businessSources.js'
 import { EMPTY } from './workspaceCharts.js'
 
 const bundle = await build({
-  stdin: { contents: "export { BusinessHome } from './src/vhpms/BusinessHome.jsx'\nexport { default as BusinessWorkspace } from './src/vhpms/BusinessWorkspace.jsx'\nexport { default as VeWorkspace, FamilyModal, SearchField } from './src/vhpms/VeWorkspace.jsx'\nexport { default as ActivitiesBoard } from './src/vhpms/ActivitiesBoard.jsx'\nexport { default as Shell } from './src/vhpms/Shell.jsx'\nexport { ReportingPeriodProvider, TimeframePopover } from './src/vhpms/TimeframePopover.jsx'", resolveDir: process.cwd() },
+  stdin: { contents: "export { BusinessHome } from './src/vhpms/BusinessHome.jsx'\nexport { default as BusinessWorkspace } from './src/vhpms/BusinessWorkspace.jsx'\nexport { default as VeWorkspace, FamilyModal, SearchField } from './src/vhpms/VeWorkspace.jsx'\nexport { AddCustomer, AddFamilyAccount, FundTransactionFields } from './src/vhpms/VeActionForms.jsx'\nexport { default as ActivitiesBoard } from './src/vhpms/ActivitiesBoard.jsx'\nexport { default as Shell } from './src/vhpms/Shell.jsx'\nexport { ReportingPeriodProvider, TimeframePopover } from './src/vhpms/TimeframePopover.jsx'", resolveDir: process.cwd() },
   bundle: true,
   write: false,
   platform: 'node',
@@ -23,11 +23,11 @@ const bundle = await build({
 })
 const { createRequire } = await import('node:module')
 const require = createRequire(import.meta.url)
-const code = bundle.outputFiles[0].text.replace(/from "([^"]+)"/g, (_, name) => {
+const code = bundle.outputFiles[0].text.replace(/from "(@?[a-z][a-z0-9@/.-]*)"/g, (_, name) => {
   if (name.startsWith('react') || name.startsWith('@supabase/') || name === 'lucide-react') return `from "file://${require.resolve(name)}"`
   return `from "${name}"`
 })
-const { BusinessHome, BusinessWorkspace, VeWorkspace, FamilyModal, SearchField, ActivitiesBoard, Shell, ReportingPeriodProvider, TimeframePopover } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+const { BusinessHome, BusinessWorkspace, VeWorkspace, FamilyModal, SearchField, AddCustomer, AddFamilyAccount, FundTransactionFields, ActivitiesBoard, Shell, ReportingPeriodProvider, TimeframePopover } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 
 const TODAY = '2026-11-08'
 const SECRET = 'super-secret-value'
@@ -62,21 +62,123 @@ function renderWorkspace(model) {
   return renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY }))
 }
 
+test('VE page headings place actions beside descriptions and Funds uses icon view controls', () => {
+  const html = renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model: workspaceModel(), today: TODAY, token: 'preview' }))
+  assert.match(html, /<header class="ve-page-header"><div><h1>Customers<\/h1>[\s\S]*?Add customer<\/button><\/header>/)
+  assert.match(html, /<header class="ve-page-header"><div><h1>Family accounts<\/h1>[\s\S]*?Add family account<\/button><\/header>/)
+  assert.match(html, /aria-label="Table view"[^>]*><svg/)
+  assert.match(html, /aria-label="Calendar view"[^>]*><svg/)
+  assert.match(html, /aria-label="Table view"[^>]*aria-pressed="true"/)
+  assert.match(html, /aria-label="Calendar view"[^>]*aria-pressed="false"/)
+  assert.doesNotMatch(html, />Table<\/button>|>Calendar<\/button>|K [\d,.]+ expected/)
+})
+
+test('funds opens in table view and shows the original multi-month payment', () => {
+  const model = workspaceModel()
+  model.income[0].months = 2
+  const html = renderWorkspace(model)
+  assert.match(html, /<th class="num">Months<\/th>/)
+  assert.match(html, /<td class="num">2<\/td>/)
+  assert.match(html, /K 120\.00/)
+  assert.equal(model.income[0].amount, 120)
+  assert.doesNotMatch(html, /ve-calendar-grid/)
+})
+
+test('family, funds, and fund-account pages show requested summaries and insights', () => {
+  const html = renderWorkspace(workspaceModel())
+  assert.match(html, /aria-label="Family account summary"/)
+  assert.match(html, /<div class="stat-desc">Due \/ unpaid<\/div>/)
+  assert.match(html, /<option value="Inactive">Disabled<\/option>/)
+  assert.match(html, /aria-label="ZMW transaction summary/)
+  assert.match(html, /<div class="stat-desc">Transfers<\/div>/)
+  assert.match(html, /<div class="stat-desc">Net movement<\/div>/)
+  assert.match(html, /<h2>Fund account performance<\/h2>/)
+  assert.match(html, /<h2>Account insights<\/h2>/)
+  assert.match(html, /<h2>Income and expense mix<\/h2>/)
+  assert.doesNotMatch(html, /USD account performance/)
+})
+
+test('VE entry forms expose owner search, email and the account flow controls', () => {
+  const model = workspaceModel()
+  const props = { token: 'preview', model, onCreated: () => {}, open: true, onClose: () => {}, previewActions: {} }
+  const customer = renderToStaticMarkup(createElement(AddCustomer, props))
+  assert.match(customer, /name="email"/)
+  assert.doesNotMatch(customer, /name="due_date"|name="date_joined"|name="status"/)
+  assert.match(customer, /Products of interest/)
+  assert.match(customer, /Save contact details as a lead/)
+  const family = renderToStaticMarkup(createElement(AddFamilyAccount, props))
+  assert.match(family, /Start typing an owner name/)
+  assert.doesNotMatch(family, /Existing account owner/)
+  const fund = renderToStaticMarkup(createElement(FundTransactionFields, { model }))
+  for (const label of ['Expense', 'Income', 'Transfer', 'Transaction ID', 'Available slot']) assert.match(fund, new RegExp(label))
+  assert.match(fund, /Months covered<input [^>]*name="months_paid"[^>]*value="1"/)
+  const expenseFund = renderToStaticMarkup(createElement(FundTransactionFields, { model, initial: { direction: 'expense', monthsPaid: 3 } }))
+  assert.match(expenseFund, /Months covered<input [^>]*name="months_paid"[^>]*value="3"/)
+  assert.match(expenseFund, /name="family_account_id"/)
+  assert.match(expenseFund, /name="slot_no"/)
+  const transferFund = renderToStaticMarkup(createElement(FundTransactionFields, { model, initial: { direction: 'transfer' } }))
+  assert.doesNotMatch(transferFund, /name="family_account_id"|name="slot_no"/)
+  assert.match(fund, /type="datetime-local"/)
+  assert.doesNotMatch(fund, /name="description"/)
+})
+
+test('family popup marks the selected customer and plan table shows monthly pricing', () => {
+  const model = workspaceModel()
+  model.products[0].price = 100
+  model.products[0].months = 2
+  model.products.push({ id: 'p2', name: 'Super Duolingo', category: 'Education', slots: 5, price: 50, months: 3, active: true })
+  const modal = renderToStaticMarkup(createElement(FamilyModal, { account: model.accounts[0], highlightCustomerId: 'C1', onClose: () => {} }))
+  assert.match(modal, /ve-highlight-member/)
+  assert.match(modal, /Amara Banda/)
+  const page = renderToStaticMarkup(createElement(VeWorkspace, { business: { id: 've', name: 'Vidmar Entertainment (VE)' }, model, today: TODAY, token: 'preview' }))
+  assert.match(page, /Price \/ month/)
+  assert.match(page, /<th class="num">Minimum 2 months<\/th>/)
+  assert.match(page, /<td class="num">K 200\.00<\/td>/)
+  assert.match(page, /<td>Super Duolingo<\/td>[\s\S]*?<td class="num">K 50\.00<\/td><td class="num">K 100\.00<\/td><td class="num">K 150\.00<\/td>/)
+  assert.doesNotMatch(page, /K 200\.00 · 2 months/)
+  assert.match(page, /Price \/ 3 months/)
+  assert.match(page, /Status for Netflix 4K HD: Active\. Click to change\./)
+})
+
+test('family slot editor identifies the selected family for removal', () => {
+  const model = workspaceModel()
+  const account = model.accounts.find((row) => row.plan === 'Netflix 4K HD')
+  const otherNetflix = { ...account, id: '9', owner: 'Other owner', members: [], slotsTaken: 0 }
+  const html = renderToStaticMarkup(createElement(FamilyModal, { account, accounts: [...model.accounts, otherNetflix], onMove: () => {}, onClose: () => {} }))
+  assert.match(html, /class="vh-modal ve-family-modal"/)
+  assert.match(html, /aria-label="Transfer Amara Banda to another Netflix 4K HD family"/)
+  assert.match(html, /aria-label="Remove Amara Banda from family F007"/)
+  assert.match(html, /aria-expanded="false"/)
+  assert.match(html, /Use the arrows to transfer/)
+})
+
+test('customer names open profiles and VE tabs expose a moving underline', () => {
+  const page = renderWorkspace(workspaceModel())
+  assert.match(page, /class="ve-cell-edit ve-customer-name" aria-haspopup="dialog"[^>]*>Amara Banda/)
+  assert.match(page, /class="slide-tabs has-sliding-indicator"/)
+  assert.match(page, /class="slide-tab-indicator" aria-hidden="true"/)
+})
+
 function renderHome(id = 've', books = emptyBooks()) {
   return renderToStaticMarkup(createElement(BusinessHome, { books, businessId: id, onChange: () => { throw new Error('read only') } }))
 }
 
 test('the VE pages render mapped records', () => {
   const html = renderWorkspace(workspaceModel())
-  for (const title of ['Overview', 'Family Accounts', 'Customers', 'Funds', 'Accounts', 'Budgets', 'Marketing']) {
+  for (const title of ['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', 'Budgets', 'Marketing']) {
     assert.match(html, new RegExp(`<span>${title}</span></button>`))
   }
   assert.match(html, /Account owner/)
+  const familyHeader = html.match(/<div class="family-table"><div class="tbl-scroll"><table class="data"><thead><tr>([\s\S]*?)<\/tr>/)?.[1]
+  assert.ok(familyHeader)
+  assert.match(familyHeader.replace(/<[^>]*>/g, ''), /^Family IDAccount ownerEmailLTVPlan/)
+  assert.doesNotMatch(familyHeader, /Owner ID|Owner LTV/)
+  assert.match(html, /F007/)
   assert.doesNotMatch(html, /Account \/ Names/)
   assert.doesNotMatch(html, /Activity evidence/)
   assert.doesNotMatch(html, />FID</)
   assert.match(html, /Amara Banda/)
-  assert.doesNotMatch(html, />Amara Banda<\/button>/)
+  assert.match(html, /aria-haspopup="dialog"[^>]*>Amara Banda<\/button>/)
   assert.match(html, /Twaambo Banda/)
   assert.doesNotMatch(html, /Same as owner/)
   assert.match(html, /5 Dec 2026/)
@@ -88,16 +190,16 @@ test('the VE pages render mapped records', () => {
   assert.match(html, /aria-label="Slots for Twaambo Banda, 1\/5"/)
   assert.match(html, />1\/5</)
   assert.doesNotMatch(html, /1 of 5/)
-  assert.match(html, /Received · Oct – Dec 2026/)
+  assert.doesNotMatch(html, /Received · Oct – Dec 2026/)
   assert.match(html, /Active accounts/)
-  assert.match(html, /Accounts ready to activate/)
+  assert.doesNotMatch(html, /Accounts ready to activate/)
   assert.match(html, /Active customers/)
   assert.match(html, /Money so far/)
   assert.match(html, /Customers due/)
-  assert.match(html, /K 288\.95<\/div><div class="stat-desc">Money so far/)
-  assert.match(html, /class="ve-status green"/)
-  assert.match(html, /class="ve-status amber"/)
-  assert.doesNotMatch(html, /class="chip (?:green|amber)">(?:CONNECTED|DISCONNECTED)</)
+  assert.match(html, /K 288\.95<\/div><div class="stat-desc">Money so far · ZMW/)
+  assert.match(html, /Money so far · USD/)
+  assert.match(html, /class="chip green">CONNECTED/)
+  assert.match(html, /class="chip amber">DISCONNECTED/)
   assert.match(readFileSync(new URL('./veWorkspace.css', import.meta.url), 'utf8'), /month-strip \{ grid-template-columns: 1fr/)
   assert.match(readFileSync(new URL('./veWorkspace.css', import.meta.url), 'utf8'), /nth-child\(5\) \{ grid-column: 1 \/ -1/)
   assert.match(html, /ve-search/)
@@ -111,21 +213,24 @@ test('the VE pages render mapped records', () => {
     account: {
       id: '7', owner: 'Amara Banda', plan: 'Netflix', slotsTaken: 2, slotsTotal: 5,
       members: [
-        { slot: 1, cid: 'C1', name: 'Amara Banda', lastPayment: { date: '2026-11-08', amount: 120 } },
-        { slot: 2, cid: 'C2', name: 'Lombe Phiri', lastPayment: null },
+        { slot: 1, cid: 'C1', name: 'Amara Banda', dueDate: '2027-03-08', paidProducts: ['Netflix', 'Spotify'], monthsPaid: 4, comboDiscount: 20 },
+        { slot: 2, cid: 'C2', name: 'Lombe Phiri', dueDate: 'Not dated', paidProducts: [], monthsPaid: null, comboDiscount: 0 },
       ],
     },
     onClose: () => {},
   }))
   assert.match(dialog, /role="dialog"/)
   assert.match(dialog, /family-modal-title/)
-  assert.match(dialog, /Owner · Amara Banda · 2 of 5 slots/)
+  assert.match(dialog, /Family ID F007 · Owner Amara Banda · 2 of 5 slots/)
   assert.match(dialog, /Lombe Phiri/)
-  assert.match(dialog, /Slot 2 · No payment recorded/)
-  assert.match(dialog, /8 Nov 2026/)
+  assert.match(dialog, /No payment recorded/)
+  assert.match(dialog, /8 Mar 2027/)
+  assert.match(dialog, /Netflix \+ Spotify/)
+  assert.match(dialog, /4 months/)
   assert.match(dialog, /class="num"/)
-  assert.match(dialog, /K 120\.00/)
-  assert.doesNotMatch(html, />Email</)
+  assert.match(dialog, /K 20\.00/)
+  assert.doesNotMatch(dialog, /Last payment/)
+  assert.match(html, />Email</)
   assert.doesNotMatch(html, /aria-label="Email not recorded"/)
   assert.match(html, /Finances/)
   assert.match(html, /aria-label="Month strip"/)
@@ -139,9 +244,9 @@ test('the VE pages render mapped records', () => {
   assert.doesNotMatch(html, /Expenses by category ranking|Status ranking/)
   assert.match(html, /aria-label="Operations"/)
   assert.match(html, /aria-label="Clients"/)
-  assert.match(html, /Total spent/)
+  assert.match(html, /LTV/)
   assert.doesNotMatch(html, /Balance on hand/)
-  assert.match(html, /K 90\.00<\/div><div class="stat-desc">Profit generated/)
+  assert.match(html, /−K 309\.75<\/div><div class="stat-desc">Profit generated/)
   assert.match(html, /Profit generated/)
   assert.match(html, /K 120\.00/)
   assert.match(html, /K 30\.00/)
@@ -152,13 +257,12 @@ test('the VE pages render mapped records', () => {
   assert.doesNotMatch(html, /ZMW \d/)
   assert.match(html, /aria-label="Search customers"/)
   assert.match(html, /aria-label="Customer status"/)
-  assert.match(html, /https:\/\/wa\.me\/260977000111\?text=/)
-  assert.match(html, /target="_blank"/)
-  assert.match(html, /disabled="">WhatsApp/)
+  assert.match(html, /WhatsApp<\/button>/)
+  assert.doesNotMatch(html, /disabled="">WhatsApp/)
   assert.doesNotMatch(html, />Password</)
-  assert.match(html, /November 2026/)
-  assert.match(html, /Amara Banda · Netflix/)
-  assert.match(html, /\+K 120\.00/)
+  assert.match(html, /NF1/)
+  assert.match(html, /Amara Banda/)
+  assert.match(html, /<th class="num">Months<\/th>/)
   assert.match(html, new RegExp(`${'\u2212'}K 30\\.00`))
   assert.doesNotMatch(html, /class="ve-dir"/)
   assert.doesNotMatch(html, /Expense overview|Income flow|Funds calendar|Account analysis|Weekly expense budget/)
@@ -167,7 +271,7 @@ test('the VE pages render mapped records', () => {
   assert.match(html, /···· 1583/)
   assert.match(html, /K 288\.95/)
   assert.doesNotMatch(html, /No USD account was returned|No ZMW account was returned/)
-  assert.doesNotMatch(html, /aria-label="Search transactions"/)
+  assert.match(html, /aria-label="Search transactions"/)
   assert.doesNotMatch(html, /The tiles are the totals|Where this comes from|Active means the due date/)
   assert.match(html, /No subscriptions due this week/)
   assert.match(html, /December renewals/)
@@ -194,14 +298,14 @@ test('empty and blocked pages use finished copy', () => {
   }, TODAY)
   const html = renderWorkspace(empty)
   assert.match(html, new RegExp(COPY.familyEmpty))
-  assert.match(html, /Received · Oct – Dec 2026/)
+  assert.doesNotMatch(html, /Received · Oct – Dec 2026/)
   assert.match(html, /class="stat-num">—</)
   assert.match(html, new RegExp(COPY.customersBlocked))
   assert.match(html, new RegExp(COPY.ordersBlocked))
   assert.match(html, /Record income and expenses to follow VE for this period/)
   assert.match(html, /Schedule a post to plan VE marketing/)
   assert.match(html, new RegExp(COPY.cacBlocked))
-  assert.match(html, /No bank account connected/)
+  assert.match(html, /Money so far · ZMW/)
   assert.match(html, /No payment accounts were returned/)
   const blockedBank = renderWorkspace(buildWorkspace({
     familyAccounts: { access: 'empty', rows: [] },
@@ -242,10 +346,10 @@ test('funds follow the header reporting period and a filled search can be cleare
     if (previous === undefined) delete globalThis.localStorage
     else globalThis.localStorage = previous
   }
-  assert.match(november, /November 2026/)
-  assert.match(november, /\+K 120\.00/)
+  assert.match(november, /NF1/)
+  assert.match(november, /<th class="num">Months<\/th>/)
   assert.match(september, /No transactions in this period/)
-  assert.doesNotMatch(september, /November 2026/)
+  assert.doesNotMatch(september, /NF1/)
   assert.doesNotMatch(september, /\+K 120\.00/)
   const filled = renderToStaticMarkup(createElement(SearchField, { id: 've-customer-search', label: 'Search customers', value: 'Amara', onChange: () => {} }))
   assert.match(filled, /class="ve-search-clear"(?! hidden)/)

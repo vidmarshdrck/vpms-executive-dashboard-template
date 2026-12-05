@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { STATUSES, PRIORITIES, statusCounts, addActivity, setActivityStatus, addInitiative, initiativeProgress, addForceItem, setForceStatus } from './activities.js'
 import SlideTabs from './SlideTabs.jsx'
+import { readTabIndex, saveTabIndex } from './tabLocation.js'
 import { PageFooter } from './Donut.jsx'
 
 function statusChip(status) {
@@ -16,7 +17,7 @@ function Counts({ items }) {
 
 export default function ActivitiesBoard({ state, onChange, composing = false }) {
   const [message, setMessage] = useState('')
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(() => readTabIndex('vhpms-activities-tab', 3))
   const [localOpen, setLocalOpen] = useState(composing)
   const open = localOpen
   const formRef = useRef(null)
@@ -29,7 +30,7 @@ export default function ActivitiesBoard({ state, onChange, composing = false }) 
   return (
     <div className="wrap">
       {message && <p className="vh-status" role="status">{message}</p>}
-      <SlideTabs label="Activities sections" tabs={['Activities', 'Initiatives', 'Task Force']} index={tab} onIndex={setTab} action={<button type="button" className="btn btn-primary" onClick={() => { setTab(0); setLocalOpen(true) }}>Add task</button>}>
+      <SlideTabs label="Activities sections" tabs={['Activities', 'Initiatives', 'Task Force']} index={tab} onIndex={(next) => { saveTabIndex('vhpms-activities-tab', next); setTab(next) }} action={<button type="button" className="btn btn-primary" onClick={() => { saveTabIndex('vhpms-activities-tab', 0); setTab(0); setLocalOpen(true) }}>Add task</button>}>
         <div>
           <Counts items={state.tasks} />
           <section className="card" id="new-activity" ref={formRef} hidden={!open} style={{ marginBottom: 16 }}><div className="card-head"><h2>New activity</h2></div><div className="card-body">

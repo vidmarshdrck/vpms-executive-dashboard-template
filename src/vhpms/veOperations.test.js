@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fundRows, transferUsd, updateProductActive } from './veOperations.js'
+import { accountClosingBalance } from './bankBudget.js'
+
+const accounts = [{ id: 'zmw', currency: 'ZMW' }, { id: 'usd', currency: 'USD' }]
+
+test('plan status writes Active and Disabled directly, even without an expense link', async () => {
+  const originalFetch = globalThis.fetch
+  const writes = []
+  globalThis.fetch = async (url, init) => {
+    writes.push({ url: String(url), method: init.method, schema: new Headers(init.headers).get('Content-Profile'), body: JSON.parse(init.body) })
+    return new Response(JSON.stringify([{ id: 'p1', is_active: writes.length === 1 }]), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const env = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' }
+    await updateProductActive('owner-token', 'p1', true, env)
+    await updateProductActive('owner-token', 'p1', false, env)
+    assert.deepEqual(writes.map((write) => [write.method, write.schema, write.body.is_active]), [['PATCH', 've', true], ['PATCH', 've', false]])
+    assert.ok(writes.every((write) => write.url.includes('/rest/v1/products?id=eq.p1')))
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('a ZMW to USD transfer records two account legs and the transaction-time FCB quote', () => {
+  const rows = fundRows({
+    direction: 'transfer', account_id: 'zmw', to_account_id: 'usd', amount: '250',
+    occurred_at: '2026-12-03T10:00', description: 'Move to dollar account',
+    family_account_id: '12', slot_no: '2', fx_rate: '25', fx_quoted_at: '2026-12-03T09:59', fx_evidence: 'FCB transfer receipt 123',
+  }, accounts)
+  assert.equal(transferUsd(250, 25), 10)
+  assert.deepEqual(rows.map((row) => row.amount), [-250, 10])
+  assert.equal(rows[0].transfer_group, rows[1].transfer_group)
+  assert.equal(rows[1].orig_amount_usd, 10)
+  assert.equal(rows[0].family_account_id, null)
+  assert.equal(rows[0].slot_no, null)
+  assert.equal(rows[1].family_account_id, null)
+  assert.equal(rows[1].slot_no, null)
+  assert.match(rows[0].fx_source, /First Capital Bank/)
+  assert.equal(rows[0].fx_evidence, 'FCB transfer receipt 123')
+  assert.throws(() => fundRows({ direction: 'transfer', account_id: 'zmw', to_account_id: 'usd', amount: 250, occurred_at: '2026-12-03T10:00', description: 'Transfer', fx_rate: 25, fx_quoted_at: '2026-12-02T10:00' }, accounts), /transaction date/)
+})
+
+test('a recorded balance includes later ledger rows without their own balance snapshot', () => {
+  const account = { id: 'zmw', openingBalance: 100 }
+  const transactions = [
+    { id: 1, accountId: 'zmw', date: '2026-12-01', amount: 10, balance: 110 },
+    { id: 2, accountId: 'zmw', date: '2026-12-02', amount: -25, balance: null },
+  ]
+  assert.equal(accountClosingBalance(account, transactions, '2026-12-01'), 110)
+  assert.equal(accountClosingBalance(account, transactions, '2026-12-03'), 85)
+})
+
+test('income records the number of months paid without splitting the ledger movement', () => {
+  const [row] = fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '2' }, accounts)
+  assert.equal(row.amount, 200)
+  assert.equal(row.months_paid, 2)
+  assert.equal(row.txn_date, '2026-11-03')
+  assert.throws(() => fundRows({ direction: 'income', account_id: 'zmw', amount: 200, occurred_at: '2026-11-03T10:00', reference: 'CASH-200', category: 'Netflix', months_paid: '0' }, accounts), /Months covered/)
+})
+
+test('expenses retain a one-month default or a specified period', () => {
+  const input = { direction: 'expense', account_id: 'zmw', amount: 90, occurred_at: '2026-12-01T11:45', reference: 'EXP-1', category: 'Subscriptions' }
+  assert.equal(fundRows(input, accounts)[0].months_paid, 1)
+  const [row] = fundRows({ ...input, months_paid: '3' }, accounts)
+  assert.equal(row.amount, -90)
+  assert.equal(row.months_paid, 3)
+  assert.throws(() => fundRows({ ...input, months_paid: '0' }, accounts), /Months covered/)
+})

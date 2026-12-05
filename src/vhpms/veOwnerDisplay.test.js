@@ -4,13 +4,14 @@ import { VE_RECONCILIATION_DISPLAY } from './veReconciliationDisplay.js'
 import { projectBudget } from './bankBudget.js'
 import { buildWorkspace, emptySources } from './veData.js'
 import { ownerDisplayFor } from './veOwnerDisplay.js'
+import { veProductName } from './veProductName.js'
 import { build } from 'esbuild'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const bundle = await build({stdin:{contents:"export {default as VeWorkspace} from './src/vhpms/VeWorkspace.jsx'; export {BusinessHome} from './src/vhpms/BusinessHome.jsx'",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',packages:'external',loader:{'.css':'empty'}})
-const code = bundle.outputFiles[0].text.replace(/from "([^"]+)"/g, (_,n)=>`from "file://${require.resolve(n)}"`)
+const code = bundle.outputFiles[0].text.replace(/from "(@?[a-z][a-z0-9@/.-]*)"/g, (_,n)=>`from "file://${require.resolve(n)}"`)
 const { VeWorkspace, BusinessHome } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 const render = model => renderToStaticMarkup(createElement(VeWorkspace,{business:{id:'ve',name:'Vidmar Entertainment (VE)'},model,today:'2026-11-16'}))
 const active = [1,2,3,4,5,6,8,9,10,11,13,14,16,18]
@@ -79,7 +80,7 @@ test('other-business routing never renders VE display configuration', () => {
 })
 test('display fallback preserves source-date provider projection and recorded finance', () => {
   const after = buildWorkspace(sources(),'2026-11-16')
-  const sourceActive = family.filter(row => row.due_date && row.due_date >= '2026-11-16').map(row => ({plan:row.product}))
+  const sourceActive = family.filter(row => row.due_date && row.due_date >= '2026-11-16').map(row => ({plan:veProductName(row.product)}))
   assert.deepEqual(after.budget,projectBudget({activeAccounts:sourceActive,transactions:[]}))
   assert.deepEqual(after.overview.finance,{income:0,expenses:0,balance:0,profit:0})
   assert.deepEqual(after.income,[])

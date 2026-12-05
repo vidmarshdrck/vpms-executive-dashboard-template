@@ -26,7 +26,7 @@ export default function BusinessWorkspace({ business, token = '', model = null, 
   const tabs = ['Overview', 'Funds', 'Marketing', 'Budget', ...extraTabs]
   return (
     <div className="wrap biz">
-      <SlideTabs label="Business sections" tabs={tabs}>
+      <SlideTabs label="Business sections" tabs={tabs} persistKey={`vhpms-business-${business.id}-tab`}>
         {[
           <div key="overview"><StandardOverview model={data} /></div>,
           <div key="funds"><StandardFunds model={data} /></div>,
