@@ -89,13 +89,23 @@ test('family, funds, and fund-account pages show requested summaries and insight
   assert.match(html, /aria-label="Family account summary"/)
   assert.match(html, /<div class="stat-desc">Due \/ unpaid<\/div>/)
   assert.match(html, /<option value="Inactive">Disabled<\/option>/)
-  assert.match(html, /aria-label="ZMW transaction summary/)
+  assert.match(html, /aria-label="Transaction summary/)
   assert.match(html, /<div class="stat-desc">Transfers<\/div>/)
   assert.match(html, /<div class="stat-desc">Net movement<\/div>/)
   assert.match(html, /<h2>Fund account performance<\/h2>/)
   assert.match(html, /<h2>Account insights<\/h2>/)
   assert.match(html, /<h2>Income and expense mix<\/h2>/)
   assert.doesNotMatch(html, /USD account performance/)
+})
+
+test('Funds uses one summary when a USD transfer is present', () => {
+  const model = workspaceModel()
+  model.bankAccounts.push({ id: 'acct-usd', label: 'FCB', bank: 'First Capital Bank', currency: 'USD' })
+  model.bankTransactions.push({ id: 'usd-1', accountId: 'acct-usd', date: TODAY, description: 'USD transfer', reference: 'TEST-TRANSFER', amount: 12, category: 'transfer_in', transferGroup: 'group-1' })
+  const html = renderWorkspace(model)
+  assert.equal((html.match(/aria-label="Transaction summary for /g) || []).length, 1)
+  assert.doesNotMatch(html, /aria-label="USD transaction summary/)
+  assert.match(html, /\$12\.00[\s\S]*?Transfers/)
 })
 
 test('VE entry forms expose owner search, email and the account flow controls', () => {
