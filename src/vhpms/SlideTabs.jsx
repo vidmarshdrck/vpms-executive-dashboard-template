@@ -1,15 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { NavIcon, SECTION_ICONS } from './icons.jsx'
 import { panelAccessibility } from './slideTabs.js'
+import { readTabIndex, saveTabIndex } from './tabLocation.js'
 
 function tabText(tab) {
   return typeof tab === 'string' ? tab : tab.label
 }
 
-export default function SlideTabs({ label, tabs, children, action = null, index: indexProp, onIndex, slidingIndicator = false }) {
-  const [localIndex, setLocalIndex] = useState(0)
+export default function SlideTabs({ label, tabs, children, action = null, index: indexProp, onIndex, slidingIndicator = false, persistKey = '' }) {
+  const [localIndex, setLocalIndex] = useState(() => persistKey ? readTabIndex(persistKey, tabs.length) : 0)
   const index = indexProp ?? localIndex
   function choose(next) {
+    if (persistKey) saveTabIndex(persistKey, next)
     if (onIndex) onIndex(next)
     else setLocalIndex(next)
   }

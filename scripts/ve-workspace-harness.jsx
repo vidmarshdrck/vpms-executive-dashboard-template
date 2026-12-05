@@ -1,4 +1,4 @@
-import { createElement, useState } from 'react'
+import { createElement, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createClient } from '@supabase/supabase-js'
 import Shell, { LoginScreen } from '../src/vhpms/Shell.jsx'
@@ -17,6 +17,7 @@ import BusinessWorkspace from '../src/vhpms/BusinessWorkspace.jsx'
 import { CORE_BUSINESS_IDS, buildAdapterModel } from '../src/vhpms/businessSources.js'
 
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka' })
+const PREVIEW_VIEW_KEY = 'vhpms-ve-preview-view'
 // Public preview records are synthetic. Live VE records are never embedded in Pages.
 const demoSources = {
   familyAccounts: { access: 'ok', rows: [
@@ -85,8 +86,15 @@ export function Harness() {
     if (window.location.hash === '#login' || shot === 'login') return 'login'
     if (!readSession()) return 'login'
     if (shot === 'profile' || shot === 'activities') return shot
+    try {
+      const stored = sessionStorage.getItem(PREVIEW_VIEW_KEY)
+      if (['business', 'profile', 'activities'].includes(stored)) return stored
+    } catch { /* browser storage unavailable */ }
     return 'business'
   })
+  useEffect(() => {
+    try { if (auth && view !== 'login') sessionStorage.setItem(PREVIEW_VIEW_KEY, view) } catch { /* browser storage unavailable */ }
+  }, [auth, view])
   const [loginError, setLoginError] = useState('')
   const [loginBusy, setLoginBusy] = useState(false)
   const [sources, setSources] = useState(demoSources)
@@ -143,9 +151,9 @@ export function Harness() {
     onBusiness: (id) => { if (viewAsEsther && id !== 've') return; setView('business'); setMenu(false) },
     onRole: () => {},
   }, businessId === 'vai'
-    ? createElement(BusinessWorkspace, { business, model: vaiModel, today: TODAY })
+    ? createElement(BusinessWorkspace, { key: business.id, business, model: vaiModel, today: TODAY })
     : view === 'profile'
-    ? createElement(ProfilePage, { user: previewUser, onLogout: () => { clearSession(); setAuth(null); setView('login') } })
+    ? createElement(ProfilePage, { user: previewUser, onLogout: () => { clearSession(); try { sessionStorage.removeItem(PREVIEW_VIEW_KEY); sessionStorage.removeItem('vhpms-ve-tab') } catch { /* browser storage unavailable */ } setAuth(null); setView('login') } })
     : view === 'activities'
     ? createElement(ActivitiesBoard, { state: activities, composing, onChange: setActivities })
     : createElement('div', null, createElement('div', { className: 've-preview-persona', role: 'group', 'aria-label': 'Preview persona' }, createElement('span', null, 'Preview as'), createElement('button', { type: 'button', 'aria-pressed': !viewAsEsther, onClick: () => setViewAsEsther(false) }, 'My account'), createElement('button', { type: 'button', 'aria-pressed': viewAsEsther, onClick: () => setViewAsEsther(true) }, 'Esther Tembo · customer service manager')), createElement(VeWorkspace, { business, model, today: TODAY, token: auth.token || '', previewActions })))

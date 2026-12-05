@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { validReconciliation, validSupplement } from './veEvidence.js'
 import SlideTabs from './SlideTabs.jsx'
+import { readTabIndex, saveTabIndex } from './tabLocation.js'
 import { PageFooter } from './Donut.jsx'
 import { VeFormat } from './veFormat.js'
 import { ColumnLabel, NavIcon } from './icons.jsx'
@@ -937,17 +938,14 @@ function VePageHeader({ title, description, action, onAction }) {
 }
 
 function VePages({ view, token, onCreated, previewActions }) {
-  const [tab, setTab] = useState(() => {
-    try { const stored = Number(sessionStorage.getItem('vhpms-ve-tab')); return Number.isInteger(stored) && stored >= 0 && stored <= 6 ? stored : 0 } catch { return 0 }
-  })
-  useEffect(() => { try { sessionStorage.setItem('vhpms-ve-tab', String(tab)) } catch { /* browser storage unavailable */ } }, [tab])
+  const [tab, setTab] = useState(() => readTabIndex('vhpms-ve-tab', 7))
   const [addOpen, setAddOpen] = useState(false)
   const actions = { 1: 'Add customer', 2: 'Add family account', 3: 'Add transaction', 4: 'Add fund account', 5: 'Add budget', 6: 'Add planned post' }
   const closeAdd = () => setAddOpen(false)
   const heading = (index) => <VePageHeader title={VE_PAGE_HEADINGS[index][0]} description={VE_PAGE_HEADINGS[index][1]} action={token ? actions[index] : null} onAction={() => setAddOpen(true)} />
   return (
     <div className="wrap biz ve-pages">
-      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { setTab(next); closeAdd() }} slidingIndicator>
+      <SlideTabs label="VE sections" tabs={['Overview', 'Customers', 'Family Accounts', 'Funds', 'Fund Accounts', { label: 'Budgets', icon: 'calculator' }, 'Marketing']} index={tab} onIndex={(next) => { saveTabIndex('vhpms-ve-tab', next); setTab(next); closeAdd() }} slidingIndicator>
         <div>{heading(0)}<Overview model={view} /></div>
         <div>{heading(1)}<AddCustomer token={token} model={view} onCreated={onCreated} open={tab === 1 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Customers model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
         <div>{heading(2)}<AddFamilyAccount token={token} model={view} onCreated={onCreated} open={tab === 2 && addOpen} onClose={closeAdd} previewActions={previewActions} /><FamilyAccounts model={view} token={token} onCreated={onCreated} previewActions={previewActions} /></div>
