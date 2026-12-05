@@ -52,6 +52,11 @@
 .vh-app .ve-pages .ve-summary .stat-desc { margin-top: 6px; font-size: 13px; }
 .vh-app .ve-pages .ve-summary .card { background: #1454a8; border-color: #1454a8; color: #fff; }
 .vh-app .ve-pages .ve-summary :is(.stat-num,.stat-desc) { color: #fff; }
+.vh-app .ve-pages .ve-summary-detail { margin-top: 5px; color: #d9eaff; font-size: 12px; font-weight: 600; }
+.vh-app .ve-pages .ve-family-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+.vh-app .ve-pages .ve-funds-summary-group { margin-bottom: 12px; }
+.vh-app .ve-pages .ve-funds-summary-caption { margin: 0 0 8px; color: #31597f; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.vh-app .ve-pages .ve-funds-summary .stat-num { font-size: clamp(18px, 2.1vw, 26px); }
 .vh-app .ve-pages .stat-income .stat-num { color: #167346; }
 .vh-app .ve-pages .stat-expenses .stat-num { color: #bd3d61; }
 
@@ -377,9 +382,29 @@
 .vh-app .ve-pages .ve-product-choices legend { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
 .vh-app .ve-pages .ve-product-choices label { display: inline-flex; align-items: center; gap: 7px; }
 .vh-app .ve-pages .ve-product-choices input { width: auto; min-height: 0; }
-.vh-app .ve-pages .ve-fund-account-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+.vh-app .ve-pages .ve-fund-account-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
 .vh-app .ve-pages .ve-fund-account-tile { display: grid; gap: 7px; padding: 18px; text-align: left; color: var(--text-primary); cursor: pointer; font: inherit; }
 .vh-app .ve-pages .ve-fund-account-tile .num { font-size: 24px; font-weight: 700; }
+.vh-app .ve-pages .ve-goal-progress { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.vh-app .ve-pages .ve-goal-progress > div { display: grid; gap: 6px; min-width: 0; }
+.vh-app .ve-pages .ve-goal-progress span { color: #476585; font-size: 12px; font-weight: 700; }
+.vh-app .ve-pages .ve-goal-progress strong { color: #153b66; font-size: 18px; font-variant-numeric: tabular-nums; }
+.vh-app .ve-pages .ve-goal-track, .vh-app .ve-pages .ve-account-flow-track { height: 11px; overflow: hidden; border-radius: 99px; background: #e4ecf6; }
+.vh-app .ve-pages .ve-goal-track i, .vh-app .ve-pages .ve-account-flow-track i { display: block; height: 100%; border-radius: inherit; background: #1454a8; }
+.vh-app .ve-pages .ve-account-flow-group { margin-top: 18px; }
+.vh-app .ve-pages .ve-account-flow-group h3 { margin: 0 0 10px; color: #31597f; font-size: 14px; }
+.vh-app .ve-pages .ve-account-flow-row { display: grid; grid-template-columns: minmax(120px, 1fr) repeat(2, minmax(0, 2fr)); align-items: center; gap: 15px; padding: 12px 0; border-top: 1px solid #e8eef6; }
+.vh-app .ve-pages .ve-account-flow-row > strong { color: #153b66; overflow-wrap: anywhere; }
+.vh-app .ve-pages .ve-account-flow-row > div { display: grid; grid-template-columns: 55px minmax(0, 1fr) minmax(70px, auto); align-items: center; gap: 8px; font-size: 12px; }
+.vh-app .ve-pages .ve-account-flow-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.vh-app .ve-pages .ve-account-flow-track.is-expense i { background: #ec7d66; }
+.vh-app .ve-pages .ve-account-pies { display: flex; flex-wrap: wrap; gap: 24px; }
+.vh-app .ve-pages .ve-account-pie-card { display: flex; align-items: center; gap: 16px; min-width: 220px; }
+.vh-app .ve-pages .ve-account-pie { flex: none; width: 88px; height: 88px; border-radius: 50%; position: relative; }
+.vh-app .ve-pages .ve-account-pie::after { content: ''; position: absolute; inset: 21px; border-radius: 50%; background: #fff; }
+.vh-app .ve-pages .ve-account-pie-card > div:last-child { display: grid; gap: 5px; font-size: 12px; }
+.vh-app .ve-pages .ve-account-pie-card span:first-of-type { color: #1454a8; }
+.vh-app .ve-pages .ve-account-pie-card span:last-of-type { color: #bd604e; }
 .vh-app .ve-pages .ve-account-bars { display: grid; gap: 17px; }
 .vh-app .ve-pages .ve-account-bars > div { display: grid; gap: 5px; }
 .vh-app .ve-pages .ve-account-bars span { color: var(--text-secondary); }
@@ -393,4 +418,7 @@
 .vh-app .ve-pages .ve-entry-list li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .vh-app .ve-pages .ve-entry-list li:last-child { border-bottom: 0; }
 @media (max-width: 600px) { .vh-app .ve-pages .ve-action-form { grid-template-columns: 1fr; } }
-@media (max-width: 800px) { .vh-app .ve-pages .ve-fund-account-tiles { grid-template-columns: 1fr; } .vh-app .ve-pages .ve-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 950px) { .vh-app .ve-pages .ve-fund-account-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vh-app .ve-pages .ve-account-flow-row { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .vh-app .ve-pages .ve-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vh-app .ve-pages .ve-goal-progress { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .vh-app .ve-pages .ve-family-summary .card:nth-child(5) { grid-column: auto; } }
+@media (max-width: 520px) { .vh-app .ve-pages .ve-fund-account-tiles { grid-template-columns: 1fr; } }
