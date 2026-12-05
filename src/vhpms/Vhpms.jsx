@@ -28,11 +28,16 @@ const DIR_KEY = 'vhpms-directory-v1'
 const SCORE_KEY = 'vhpms-scorecard-v1'
 const BOOKS_KEY = 'vhpms-books-v1'
 const OWNER_SCORECARDS_KEY = 'vhpms-owner-scorecards-v1'
+const LOCATION_KEY = 'vhpms-location-v1'
 const WORKSPACE = new Set(['operations', 'calendar'])
 const LIVE_VIEWS = new Set(['activities', 'inbox', 'sms', 'business', 'business-list', 'profile'])
 
 function readStored(key, parse, fallback) {
   try { return parse(localStorage.getItem(key)) } catch { return fallback }
+}
+
+function readLocation() {
+  try { return JSON.parse(sessionStorage.getItem(LOCATION_KEY) || '{}') || {} } catch { return {} }
 }
 
 const TITLES = {
@@ -47,12 +52,12 @@ const TITLES = {
 export default function Vhpms() {
   const [directory, setDirectory] = useState(() => readStored(DIR_KEY, parseDirectory, parseDirectory(null)))
   const [user, setUser] = useState(() => readSession(readStored(DIR_KEY, parseDirectory, parseDirectory(null))))
-  const [view, setView] = useState(() => homeView(readSession(readStored(DIR_KEY, parseDirectory, parseDirectory(null)))))
+  const [view, setView] = useState(() => readSession(readStored(DIR_KEY, parseDirectory, parseDirectory(null))) ? readLocation().view || homeView(readSession(readStored(DIR_KEY, parseDirectory, parseDirectory(null)))) : 'login')
   const [menu, setMenu] = useState(false)
-  const [mode, setMode] = useState('management')
+  const [mode, setMode] = useState(() => readLocation().mode || 'management')
   const [returnView, setReturnView] = useState('gm')
   const [selectedDept, setSelectedDept] = useState('engineering')
-  const [businessId, setBusinessId] = useState('ve')
+  const [businessId, setBusinessId] = useState(() => readLocation().businessId || 've')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [planner, setPlanner] = useState(() => readStored(STORAGE_KEY, parseState, emptyState()))
@@ -66,6 +71,7 @@ export default function Vhpms() {
   const smsGeneration = useRef(0)
   const smsKey = smsWatchKey(user)
   useEffect(() => { document.title = 'VPMS' }, [])
+  useEffect(() => { if (user) { try { sessionStorage.setItem(LOCATION_KEY, JSON.stringify({ view, mode, businessId })) } catch { /* browser storage unavailable */ } } }, [user, view, mode, businessId])
 
   function persist(key, value, setter) {
     try { localStorage.setItem(key, JSON.stringify(value)); setter(value) } catch { setError('Could not save in this browser.') }
@@ -126,6 +132,7 @@ export default function Vhpms() {
   function logout() {
     smsGeneration.current += 1
     clearSession()
+    try { sessionStorage.removeItem(LOCATION_KEY); sessionStorage.removeItem('vhpms-ve-tab') } catch { /* browser storage unavailable */ }
     clearPrivateSms(localStorage)
     setLabels(emptyLabels())
     setSmsRemote({ ok: true, rows: [] })

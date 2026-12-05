@@ -282,9 +282,8 @@ export function updateFamilyPaid(token, id, paid, env) {
 
 export async function moveFamilyMember(token, sourceId, slot, cid, targetId = '', env) {
   if (!Number.isSafeInteger(Number(sourceId)) || !Number.isInteger(Number(slot)) || Number(slot) < 1 || Number(slot) > 5 || !String(cid || '').trim()) throw new Error('Choose a current family member to move.')
-  if (!targetId) return disconnectCustomer(token, cid, env)
   if (targetId && (!Number.isSafeInteger(Number(targetId)) || String(targetId) === String(sourceId))) throw new Error('Choose a different family account.')
-  const result = await clientFor(token, env).rpc('ve_move_family_member', {
+  const result = await clientFor(token, env).rpc(targetId ? 've_move_family_member' : 've_remove_family_member', {
     p_source_fid: Number(sourceId), p_source_slot: Number(slot), p_cid: String(cid), p_target_fid: targetId ? Number(targetId) : null,
   })
   if (result.error) throw new Error(`Could not update family membership: ${result.error.message}`)

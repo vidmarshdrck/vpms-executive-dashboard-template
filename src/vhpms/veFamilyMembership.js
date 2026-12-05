@@ -30,7 +30,15 @@ export function changePreviewFamilyMember(familyAccounts, customers, sourceId, s
   const target = targetId ? familyAccounts.find((row) => String(row.fid) === String(targetId)) : null
   if (targetId && (!target || !sameProductDestinations(familyAccounts, source, cid).includes(target))) throw new Error('Choose another available account for the same product.')
   const targetSlot = target ? availableFamilySlots(target)[0] : null
-  if (!target) return { ...disconnectPreviewCustomer(familyAccounts, customers, cid), targetSlot: null }
+  if (!target) {
+    const nextAccounts = familyAccounts.map((row) => row === source ? {
+      ...row,
+      [`slot_${slot}`]: null,
+      slots_taken: Array.from({ length: 5 }, (_, index) => index + 1 === Number(slot) ? null : row[`slot_${index + 1}`]).filter(Boolean).length,
+    } : row)
+    const stillSeated = nextAccounts.some((row) => Array.from({ length: 5 }, (_, index) => row[`slot_${index + 1}`]).some((memberId) => String(memberId || '') === String(cid)))
+    return { familyAccounts: nextAccounts, customers: customers.map((row) => String(row.cid) === String(cid) ? { ...row, status: stillSeated ? 'CONNECTED' : 'DISCONNECTED' } : row), targetSlot: null }
+  }
   const nextAccounts = familyAccounts.map((row) => {
     if (row === source) return { ...row, [`slot_${slot}`]: null, slots_taken: Math.max(0, Array.from({ length: 5 }, (_, index) => row[`slot_${index + 1}`]).filter(Boolean).length - 1) }
     if (row === target) return { ...row, [`slot_${targetSlot}`]: cid, slots_taken: Array.from({ length: 5 }, (_, index) => row[`slot_${index + 1}`]).filter(Boolean).length + 1 }

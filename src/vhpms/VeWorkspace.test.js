@@ -23,7 +23,7 @@ const bundle = await build({
 })
 const { createRequire } = await import('node:module')
 const require = createRequire(import.meta.url)
-const code = bundle.outputFiles[0].text.replace(/from "([^"]+)"/g, (_, name) => {
+const code = bundle.outputFiles[0].text.replace(/from "(@?[a-z][a-z0-9@/.-]*)"/g, (_, name) => {
   if (name.startsWith('react') || name.startsWith('@supabase/') || name === 'lucide-react') return `from "file://${require.resolve(name)}"`
   return `from "${name}"`
 })
@@ -123,18 +123,17 @@ test('family popup marks the selected customer and plan table shows monthly pric
   assert.match(page, /<td>Super Duolingo<\/td>[\s\S]*?<td class="num">K 50\.00<\/td><td class="num">K 100\.00<\/td><td class="num">K 150\.00<\/td>/)
   assert.doesNotMatch(page, /K 200\.00 · 2 months/)
   assert.match(page, /Price \/ 3 months/)
-  assert.match(page, /Status for Netflix: Active\. Click to change\./)
+  assert.match(page, /Status for Netflix 4K HD: Active\. Click to change\./)
 })
 
-test('family slot editor has clear icon actions without an inert dropdown', () => {
+test('family slot editor identifies the selected family for removal', () => {
   const model = workspaceModel()
-  const account = model.accounts.find((row) => row.plan === 'Netflix')
+  const account = model.accounts.find((row) => row.plan === 'Netflix 4K HD')
   const otherNetflix = { ...account, id: '9', owner: 'Other owner', members: [], slotsTaken: 0 }
   const html = renderToStaticMarkup(createElement(FamilyModal, { account, accounts: [...model.accounts, otherNetflix], onMove: () => {}, onClose: () => {} }))
   assert.match(html, /class="vh-modal ve-family-modal"/)
-  assert.match(html, /aria-label="Transfer Amara Banda to another Netflix family"/)
-  assert.match(html, /aria-label="Remove Amara Banda from family slots"/)
-  assert.doesNotMatch(html, /<select|>Choose account<|>No available account</)
+  assert.match(html, /aria-label="Transfer Amara Banda to another Netflix 4K HD family"/)
+  assert.match(html, /aria-label="Remove Amara Banda from family F007"/)
   assert.match(html, /aria-expanded="false"/)
   assert.match(html, /Use the arrows to transfer/)
 })
@@ -160,7 +159,7 @@ test('the VE pages render mapped records', () => {
   assert.ok(familyHeader)
   assert.match(familyHeader.replace(/<[^>]*>/g, ''), /^Family IDAccount ownerEmailLTVPlan/)
   assert.doesNotMatch(familyHeader, /Owner ID|Owner LTV/)
-  assert.match(html, /FV007/)
+  assert.match(html, /F007/)
   assert.doesNotMatch(html, /Account \/ Names/)
   assert.doesNotMatch(html, /Activity evidence/)
   assert.doesNotMatch(html, />FID</)
@@ -208,7 +207,7 @@ test('the VE pages render mapped records', () => {
   }))
   assert.match(dialog, /role="dialog"/)
   assert.match(dialog, /family-modal-title/)
-  assert.match(dialog, /Family ID FV007 · Owner Amara Banda · 2 of 5 slots/)
+  assert.match(dialog, /Family ID F007 · Owner Amara Banda · 2 of 5 slots/)
   assert.match(dialog, /Lombe Phiri/)
   assert.match(dialog, /No payment recorded/)
   assert.match(dialog, /8 Mar 2027/)

@@ -25,13 +25,13 @@ test('moving a customer updates both accounts and keeps them connected', () => {
   assert.equal(families[0].slot_1, 'C1')
 })
 
-test('removing a member keeps the customer record and disconnects them', () => {
+test('removing a member clears only the selected family and retains other subscriptions', () => {
   const withCombo = families.map((row) => row.fid === 3 ? { ...row, slot_1: 'C1', slots_taken: 1 } : row)
   const result = changePreviewFamilyMember(withCombo, [{ cid: 'C1', name: 'Amara', status: 'CONNECTED' }], 1, 1, 'C1')
   assert.equal(result.familyAccounts[0].slot_1, null)
-  assert.equal(result.familyAccounts[2].slot_1, null)
+  assert.equal(result.familyAccounts[2].slot_1, 'C1')
   assert.equal(result.customers[0].name, 'Amara')
-  assert.equal(result.customers[0].status, 'DISCONNECTED')
+  assert.equal(result.customers[0].status, 'CONNECTED')
   assert.throws(() => changePreviewFamilyMember(families, [], 1, 1, 'C1', 3), /same product/)
   assert.throws(() => changePreviewFamilyMember(families, [], 1, 1, 'C1', 4), /available account/)
 })

@@ -1,4 +1,5 @@
 import { monthlyDate } from './veCalendarAllocations.js'
+import { veProductName } from './veProductName.js'
 
 function names(value) {
   return (Array.isArray(value) ? value : String(value || '').split(/\s*(?:\+|&|,)\s*/))
@@ -12,7 +13,7 @@ function uniqueNames(values) {
 export function memberBilling(customer, plan, orders = [], bankTransactions = []) {
   const dueDate = customer?.dueDate || 'Not dated'
   if (!customer) return { dueDate, paidProducts: [], monthsPaid: null, comboDiscount: 0 }
-  const matchingOrders = orders.filter((row) => String(row.cid || '') === customer.id && Number(row.amount) > 0 && names(row.product).some((name) => name.toLowerCase() === plan.toLowerCase()))
+  const matchingOrders = orders.filter((row) => String(row.cid || '') === customer.id && Number(row.amount) > 0 && names(row.product).some((name) => veProductName(name).toLowerCase() === veProductName(plan).toLowerCase()))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.txn_at || '').localeCompare(String(a.txn_at || '')))
   const latest = matchingOrders[0]
   if (latest) {
@@ -20,7 +21,7 @@ export function memberBilling(customer, plan, orders = [], bankTransactions = []
     const purchase = reference
       ? orders.filter((row) => String(row.cid || '') === customer.id && String(row.transaction_id || '').trim() === reference && String(row.date || '').slice(0, 10) === String(latest.date || '').slice(0, 10) && Number(row.amount) > 0)
       : [latest]
-    const paidProducts = uniqueNames(purchase.flatMap((row) => names(row.product)))
+    const paidProducts = uniqueNames(purchase.flatMap((row) => names(row.product).map(veProductName)))
     const monthsPaid = Number(latest.months) || 1
     return {
       dueDate: monthlyDate(String(latest.date || '').slice(0, 10), monthsPaid) || dueDate,
@@ -30,8 +31,8 @@ export function memberBilling(customer, plan, orders = [], bankTransactions = []
     }
   }
   const bank = bankTransactions.find((row) => String(row.id) === customer.paymentBankTransactionId && Number(row.amount) > 0)
-  const products = names(customer.paymentProducts)
-  if (bank && products.some((name) => name.toLowerCase() === plan.toLowerCase())) {
+  const products = names(customer.paymentProducts).map(veProductName)
+  if (bank && products.some((name) => veProductName(name).toLowerCase() === veProductName(plan).toLowerCase())) {
     const monthsPaid = Number(bank.months_paid) || 1
     return { dueDate, paidProducts: products, monthsPaid, comboDiscount: products.length >= 2 && monthsPaid >= 2 ? 20 : 0 }
   }

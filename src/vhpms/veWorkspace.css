@@ -6,6 +6,9 @@
   min-width: 0;
   overflow-x: clip;
 }
+.vh-app .ve-preview-persona { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; max-width: 1200px; margin: 12px auto 0; padding: 7px 10px; border: 1px solid #cbdcf0; border-radius: 10px; color: #31597f; background: #f4f8ff; font-size: 12px; }
+.vh-app .ve-preview-persona button { padding: 5px 10px; border: 1px solid #b9cee7; border-radius: 7px; color: #1454a8; background: #fff; cursor: pointer; font: inherit; }
+.vh-app .ve-preview-persona button[aria-pressed="true"] { color: #fff; background: #1454a8; border-color: #1454a8; }
 .vh-app .ve-pages .slide-workspace,
 .vh-app .ve-pages .slide-viewport,
 .vh-app .ve-pages .slide-page {
@@ -180,6 +183,36 @@
 .vh-app .ve-pages .ve-profile-details > div { min-width: 0; padding: 11px 12px; border: 1px solid #dce7f4; border-radius: 9px; background: #f7faff; }
 .vh-app .ve-pages .ve-profile-details dt { color: var(--text-secondary); font-size: 11px; font-weight: 650; }
 .vh-app .ve-pages .ve-profile-details dd { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-primary); font-size: 13px; }
+.vh-app .ve-pages .ve-profile-details { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.vh-app .ve-pages .ve-profile-details > div { display: flex; flex-direction: column; min-height: 76px; padding: 10px 12px; border-color: #cbdcf0; border-radius: 12px; background: linear-gradient(145deg, #fff, #f2f7ff); box-shadow: 0 3px 12px #184b8c0b; }
+.vh-app .ve-pages .ve-profile-details dt { color: #536e8d; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.vh-app .ve-pages .ve-profile-details dd { margin: auto 0 0; text-align: right; color: #123f72; font-size: 15px; font-weight: 700; }
+.vh-app .ve-pages .ve-customer-profile .tbl-scroll { border: 1px solid #dce7f4; border-radius: 12px; }
+.vh-app .ve-pages .ve-customer-profile .data { min-width: 650px; }
+.vh-app .ve-pages .ve-customer-summary { margin: 0 0 12px; }
+.vh-app .ve-pages .ve-product-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.vh-app .ve-pages .ve-product-summary .card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 15px; color: #24517e; background: #fff; border: 1px solid #dce7f4; }
+.vh-app .ve-pages .ve-product-summary strong { color: #1454a8; font-size: 22px; }
+.vh-app .ve-pages .ve-goal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 0 0 16px; }
+.vh-app .ve-pages .ve-goal-cards > div { display: grid; gap: 8px; min-width: 0; padding: 13px 15px; border: 1px solid #cbdcf0; border-radius: 12px; background: #f4f8ff; }
+.vh-app .ve-pages .ve-goal-cards span { color: #4d6682; font-size: 12px; }
+.vh-app .ve-pages .ve-goal-cards strong { color: #1454a8; font-size: 18px; overflow-wrap: anywhere; }
+.vh-app .ve-pages .ve-product-button { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.vh-app .ve-pages .ve-product-pill { padding: 5px 9px; border-radius: 999px; background: #e8f1ff; color: #1454a8; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.vh-app .ve-pages .ve-product-netflix-4k-hd, .vh-app .ve-pages .ve-product-netflix { background: #fee9ea; color: #a91f25; }
+.vh-app .ve-pages .ve-product-spotify { background: #e2f7e9; color: #137d41; }
+.vh-app .ve-pages .ve-product-apple-music { background: #242b35; color: #fff; }
+.vh-app .ve-pages .ve-search-match { border-radius: 3px; background: #c5ddff; color: #0b4082; box-shadow: 0 0 0 1px #8fb9f0; }
+.vh-app .ve-pages .ve-status-switch { display: inline-flex; position: relative; align-items: stretch; border: 1px solid #cbd9ea; border-radius: 9px; background: #f3f7fc; }
+.vh-app .ve-pages .ve-status-switch button { border: 0; padding: 6px 8px; background: transparent; color: #4b6683; font: inherit; font-size: 11px; cursor: pointer; }
+.vh-app .ve-pages .ve-status-switch button + button { border-left: 1px solid #cbd9ea; }
+.vh-app .ve-pages .ve-status-switch button.is-current { background: #1454a8; color: #fff; font-weight: 700; }
+.vh-app .ve-pages .ve-status-switch button:first-child.is-current { border-radius: 8px 0 0 8px; }
+.vh-app .ve-pages .ve-status-switch button:last-of-type.is-current { border-radius: 0 8px 8px 0; }
+.vh-app .ve-pages .ve-transition-label { position: absolute; top: 100%; left: 0; z-index: 2; padding: 3px 6px; border-radius: 5px; background: #1454a8; color: #fff; font-size: 11px; white-space: nowrap; }
+.vh-app .ve-pages .ve-row-transition { animation: ve-row-exit 3.4s linear forwards; }
+@keyframes ve-row-exit { 0% { transform: translateX(0); opacity: 1; } 90% { transform: translateX(-92%); opacity: .55; } 100% { transform: translateX(-100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vh-app .ve-pages .ve-row-transition { animation: none; } }
 .vh-app .ve-pages .ve-profile-engagements { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
 .vh-app .ve-pages .ve-filter select:focus-visible { outline: 2px solid #1454c0; outline-offset: 2px; }
 .vh-app .ve-pages .ve-account-analysis { display: grid; gap: 16px; margin-bottom: 16px; }
@@ -312,6 +345,10 @@
 .vh-app .ve-pages .ve-budget-bars span:last-child { background: #bd852e; }
 .vh-app .ve-pages .ve-account-add { margin: 16px 0; }
 .vh-app .ve-pages .ve-dialog .vh-modal-panel { width: min(720px, 100%); max-height: min(88vh, 880px); }
+.vh-app .ve-pages .ve-dialog .vh-modal-panel:has(.ve-customer-profile) { width: min(1080px, 100%); }
+.vh-app .ve-pages .ve-dialog .vh-modal-panel, .vh-app .ve-family-modal .vh-modal-panel { border: 1px solid #9dbfe9; border-top: 4px solid #1454a8; background: linear-gradient(140deg, #fffffff5, #edf5ffed); box-shadow: 0 25px 80px #11396b38; backdrop-filter: blur(18px); animation: ve-dialog-enter .24s ease-out; }
+.vh-app .ve-pages .vh-modal-backdrop, .vh-app .ve-family-modal .vh-modal-backdrop { background: #082c58a3; backdrop-filter: blur(5px); }
+@keyframes ve-dialog-enter { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .vh-app .ve-pages .ve-dialog .ve-action-form { padding: 0; }
 .vh-app .ve-pages .ve-account-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 12px; }
 .vh-app .ve-pages .ve-account-form label { display: grid; gap: 5px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }

@@ -20,23 +20,23 @@ const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka'
 // Public preview records are synthetic. Live VE records are never embedded in Pages.
 const demoSources = {
   familyAccounts: { access: 'ok', rows: [
-    { fid: 301, aaid: 'FV301', product: 'Netflix', due_date: '2026-12-05', paid_status: 'Unpaid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C1', slot_2: 'SAMPLE-C2' },
+    { fid: 301, aaid: 'FV301', product: 'Netflix 4K HD', due_date: '2026-12-05', paid_status: 'Unpaid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C1', slot_2: 'SAMPLE-C2' },
     { fid: 302, aaid: 'FV301', product: 'Spotify', due_date: '2026-12-12', paid_status: 'Paid', slots_total: 5, slots_taken: 2, slot_1: 'SAMPLE-C3', slot_2: 'SAMPLE-C2' },
     { fid: 303, aaid: 'FV302', product: 'Apple Music', due_date: '2026-12-18', paid_status: 'Unpaid', slots_total: 5, slots_taken: 1, slot_1: 'SAMPLE-C4' },
-    { fid: 304, aaid: 'FV302', product: 'Netflix', due_date: '2026-12-20', paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
+    { fid: 304, aaid: 'FV302', product: 'Netflix 4K HD', due_date: '2026-12-20', paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
   ] },
   accountAgents: { access: 'ok', rows: [
     { aaid: 'FV301', name: 'Sample owner A', email: 'sample.owner@gmail.com' }, { aaid: 'FV302', name: 'Sample owner B' },
   ] },
   customers: { access: 'ok', rows: [
     { cid: 'SAMPLE-C1', name: 'Sample customer A', phone: '', email: 'sample.customer@gmail.com', products: ['Netflix'], status: 'CONNECTED', total_spent: 300, due_date: '2026-12-05' },
-    { cid: 'SAMPLE-C2', name: 'Sample customer B', phone: '', products: ['Netflix', 'Spotify'], status: 'CONNECTED', total_spent: 290, due_date: '2027-02-02' },
+    { cid: 'SAMPLE-C2', name: 'Sample customer B', phone: '', products: ['Netflix 4K HD', 'Spotify'], status: 'CONNECTED', total_spent: 290, due_date: '2027-02-02' },
     { cid: 'SAMPLE-C3', name: 'Sample customer C', phone: '', products: ['Spotify'], status: 'DISCONNECTED', total_spent: 80, due_date: '2026-12-12' },
     { cid: 'SAMPLE-C4', name: 'Sample customer D', phone: '', products: ['Apple Music'], status: 'CONNECTED', total_spent: 70, due_date: '2026-12-18' },
   ] },
   orders: { access: 'ok', rows: [
-    { oid: 'SAMPLE-O1', date: '2026-11-03', amount: 200, months: 2, product: 'Netflix', cid: 'SAMPLE-C1', status: 'CONNECTED', family_account_id: 301, fund_account_id: 'sample-mtn', transaction_id: 'DEMO-ORDER-1', txn_at: '2026-11-03T09:10:00Z' },
-    { oid: 'SAMPLE-O2', date: '2026-12-02', amount: 180, months: 2, product: 'Netflix', cid: 'SAMPLE-C2', status: 'CONNECTED', family_account_id: 301, transaction_id: 'DEMO-COMBO-1' },
+    { oid: 'SAMPLE-O1', date: '2026-11-03', amount: 200, months: 2, product: 'Netflix 4K HD', cid: 'SAMPLE-C1', status: 'CONNECTED', family_account_id: 301, fund_account_id: 'sample-mtn', transaction_id: 'DEMO-ORDER-1', txn_at: '2026-11-03T09:10:00Z' },
+    { oid: 'SAMPLE-O2', date: '2026-12-02', amount: 180, months: 2, product: 'Netflix 4K HD', cid: 'SAMPLE-C2', status: 'CONNECTED', family_account_id: 301, transaction_id: 'DEMO-COMBO-1' },
     { oid: 'SAMPLE-O3', date: '2026-12-02', amount: 110, months: 2, product: 'Spotify', cid: 'SAMPLE-C2', status: 'CONNECTED', family_account_id: 302, transaction_id: 'DEMO-COMBO-1' },
   ] },
   expenses: { access: 'ok', rows: [
@@ -45,7 +45,7 @@ const demoSources = {
   marketing: { access: 'ok', rows: [] },
   marketingSpend: { access: 'ok', rows: [] },
   products: { access: 'ok', rows: [
-    { id: 'sample-p1', name: 'Netflix', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 100, is_active: true },
+    { id: 'sample-p1', name: 'Netflix 4K HD', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 100, is_active: true },
     { id: 'sample-p2', name: 'Spotify', category: 'music', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 55, is_active: true },
     { id: 'sample-p3', name: 'Apple Music', category: 'music', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 55, is_active: true },
     { id: 'sample-p4', name: 'Prime Video', category: 'streaming', is_shared_plan: true, slots_per_account: 5, default_months: 2, price_zmw: 70, is_active: true },
@@ -79,6 +79,7 @@ const books = emptyBooks()
 books.entries = [{ id: 'local-1', businessId: 'vai', kind: 'expense', title: 'Browser expense line', group: 'Local', amount: 15, date: '2026-11-02', status: 'Paid' }]
 export function Harness() {
   const [auth, setAuth] = useState(() => readSession())
+  const [viewAsEsther, setViewAsEsther] = useState(false)
   const [view, setView] = useState(() => {
     const shot = new URLSearchParams(window.location.search).get('shot')
     if (window.location.hash === '#login' || shot === 'login') return 'login'
@@ -93,8 +94,10 @@ export function Harness() {
   const [menu, setMenu] = useState(false)
   const [composing, setComposing] = useState(false)
   const [activities, setActivities] = useState(() => emptyActivities())
-  const businessId = new URLSearchParams(window.location.search).get('business') === 'vai' ? 'vai' : 've'
+  const businessId = !viewAsEsther && new URLSearchParams(window.location.search).get('business') === 'vai' ? 'vai' : 've'
   const business = books.businesses.find((item) => item.id === businessId)
+  const previewUser = viewAsEsther ? { ...auth, name: 'Esther Tembo', role: 'staff', roles: ['staff'], dept: 'operations', unit: 'VE' } : auth
+  const previewBooks = viewAsEsther ? { ...books, businesses: books.businesses.filter((item) => item.id === 've') } : books
   const model = buildWorkspace(sources, TODAY)
   model.preview = true
   model.budgets = budgets
@@ -119,33 +122,33 @@ export function Harness() {
     family(values) { const name = String(values.owner_name || '').trim(); if (!name) throw new Error('Enter an owner name.'); const match = findOwnerByNameOrEmail(sources.accountAgents.rows, name, values.email); const used = new Set(sources.accountAgents.rows.map((row) => row.aaid)); const number = Array.from({ length: 900 }, (_, offset) => 999 - offset).find((candidate) => !used.has(`FV${candidate}`)); const aaid = match?.aaid || `FV${number}`; if (sources.familyAccounts.rows.some((row) => row.aaid === aaid && String(row.product).toLowerCase() === String(values.product).toLowerCase())) throw new Error('This owner already has a family account for that product.'); if (!match) changeTable('accountAgents', (rows) => [...rows, { aaid, name, email: values.email, phone: values.owner_phone }]); changeTable('familyAccounts', (rows) => [...rows, { fid: Math.max(100, ...rows.map((row) => Number(row.fid) || 0)) + 1, aaid, product: values.product, email: values.email || match?.email, owner_phone: values.owner_phone || match?.phone, due_date: values.due_date, paid_status: 'Unpaid', slots_total: Number(values.slots_total), slots_taken: 0 }]) },
     fund(values, accounts) { const entries = fundRows(values, accounts); changeTable('bankTransactions', (rows) => { const nextId = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1; return [...rows, ...entries.map((entry, index) => ({ ...entry, id: nextId + index, balance: null }))] }) },
     account(values) { const id = `demo-${crypto.randomUUID()}`; changeTable('bankAccounts', (rows) => [...rows, { id, label: values.label, bank: values.bank, currency: values.currency, account_last4: values.account_last4, opening_balance: values.opening_balance === '' ? null : Number(values.opening_balance) }]); return { data: { id } } },
-    accountDetails(id, values) { changeTable('bankAccounts', (rows) => rows.map((row) => String(row.id) === String(id) ? { ...row, cards: values.cards, reported_balance: values.reported_balance } : row)) },
+    accountDetails(id, values) { changeTable('bankAccounts', (rows) => rows.map((row) => String(row.id) === String(id) ? { ...row, label: values.label, reported_balance: values.reported_balance } : row)) },
     budget(values) { setBudgets((rows) => [...rows, { id: crypto.randomUUID(), month: `${values.month}-01`, category: values.category, actual_source: values.actual_source, planned_zmw: Number(values.planned_zmw) }]) },
     post(values, file) { if (['Story', 'Reel'].includes(values.post_format) && !file) throw new Error('Attach a photo or video.'); changeTable('marketing', (rows) => [...rows, { id: crypto.randomUUID(), date: values.scheduled_at.slice(0, 10), scheduled_at: values.scheduled_at, channel: values.channel, campaign: values.campaign, hook_used: values.caption, post_format: values.post_format, publication_status: 'planned', media_path: file ? URL.createObjectURL(file) : null }]) },
   }
-  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your existing VPMS username and password. The preview uses sample records; edits here are temporary.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signIn(values.username, values.password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) }); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
+  if (!auth || view === 'login') return createElement(LoginScreen, { error: loginError, busy: loginBusy, previewHint: 'Use your existing VPMS sign-in. The preview uses sample records; edits reset on refresh.', onSubmit: async (event) => { event.preventDefault(); if (loginBusy) return; const values = Object.fromEntries(new FormData(event.currentTarget)); setLoginBusy(true); setLoginError(''); try { const result = await signIn(values.username, values.password, { createClient: (url, key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) }); if (!result.ok) { setLoginError(result.error); return } saveSession(result.user, 'preview'); setAuth({ ...result.user, token: 'preview' }); setView('business') } finally { setLoginBusy(false) } } })
   return createElement(Shell, {
-    user: auth,
+    user: previewUser,
     view,
     menu,
     setMenu,
     mode: 'businesses',
-    books,
+    books: previewBooks,
     businessId,
     title: view === 'activities' ? 'Activities' : view === 'profile' ? 'Profile' : business.name,
     today: '2026-11-10',
     onOpen: (id) => { setView(id); setMenu(false) },
     onLive: () => {},
     onBack: () => setView('business'),
-    onBusiness: () => { setView('business'); setMenu(false) },
+    onBusiness: (id) => { if (viewAsEsther && id !== 've') return; setView('business'); setMenu(false) },
     onRole: () => {},
   }, businessId === 'vai'
     ? createElement(BusinessWorkspace, { business, model: vaiModel, today: TODAY })
     : view === 'profile'
-    ? createElement(ProfilePage, { user: auth, onLogout: () => { clearSession(); setAuth(null); setView('login') } })
+    ? createElement(ProfilePage, { user: previewUser, onLogout: () => { clearSession(); setAuth(null); setView('login') } })
     : view === 'activities'
     ? createElement(ActivitiesBoard, { state: activities, composing, onChange: setActivities })
-    : createElement(VeWorkspace, { business, model, today: TODAY, token: auth.token || '', previewActions }))
+    : createElement('div', null, createElement('div', { className: 've-preview-persona', role: 'group', 'aria-label': 'Preview persona' }, createElement('span', null, 'Preview as'), createElement('button', { type: 'button', 'aria-pressed': !viewAsEsther, onClick: () => setViewAsEsther(false) }, 'My account'), createElement('button', { type: 'button', 'aria-pressed': viewAsEsther, onClick: () => setViewAsEsther(true) }, 'Esther Tembo · customer service manager')), createElement(VeWorkspace, { business, model, today: TODAY, token: auth.token || '', previewActions })))
 }
 
 createRoot(document.getElementById('root')).render(createElement(Harness))

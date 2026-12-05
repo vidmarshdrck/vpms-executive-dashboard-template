@@ -6,6 +6,7 @@ import { formatAmount } from './workspaceCharts.js'
 import { slicesBy } from './books.js'
 import { monthLabel } from './fundsMonth.js'
 import { memberBilling } from './veMemberBilling.js'
+import { veProductName } from './veProductName.js'
 import { dateInPeriod, periodBounds } from './reportingPeriod.js'
 export { VE_UPCOMING } from './veUpcoming.js'
 
@@ -75,9 +76,9 @@ function amountOrZero(value) {
 }
 
 function productList(value) {
-  if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean).join(', ')
+  if (Array.isArray(value)) return value.map(veProductName).filter(Boolean).join(', ')
   const text = String(value || '').trim()
-  return text
+  return text.split(',').map(veProductName).filter(Boolean).join(', ')
 }
 
 export function accountActivity(dueDate, today) {
@@ -164,7 +165,12 @@ export function whatsappNumber(phone) {
 export function whatsappHref(customer) {
   const number = whatsappNumber(customer?.phone)
   if (!number) return ''
-  const text = `Hello ${customer.name}, this is a reminder to renew ${customer.products}. Payment is due ${customer.dueDate}.`
+  const products = String(customer.products || '').toLowerCase()
+  const isCombo = products.split(',').filter((part) => part.trim()).length > 1
+  const greeting = isCombo ? 'Heyy baller😏😏' : products.includes('netflix') ? 'Heyy movie lover😏😏' : products.includes('apple music') ? 'Heyy iphone user😏😏' : 'Heyy you😏😏'
+  const label = isCombo ? 'Combo subscription' : products.includes('netflix') ? 'Netflix 4KHD' : products.includes('apple music') ? 'Apple Music' : products.includes('spotify') ? 'SPOTIFY' : products.includes('prime') ? 'Prime video' : customer.products || 'subscription'
+  const subject = isCombo ? '*Combo subscription*' : `*${label}* subscription`
+  const text = `${greeting} Just a friendly reminder that your ${subject} is due. Let’s keep your profile active and connected! 🎉`
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
 }
 
@@ -277,7 +283,7 @@ function mapAccount(row, customers, today, agents, orders, bankTransactions) {
   const holder = personName(agents.get(agentId)?.name)
   return {
     id: String(row.fid ?? ''),
-    plan: String(row.product || '').trim() || 'Unspecified plan',
+    plan: veProductName(row.product) || 'Unspecified plan',
     dueDate: isoDate(row.due_date) || 'Not dated',
     activity: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : accountActivity(row.due_date, today),
     activityOverride: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : '',
@@ -333,7 +339,7 @@ function mapIncome(row, customers) {
     date: isoDate(row.date),
     kind: 'income',
     title: customer?.name || (cid ? cid : 'Order'),
-    category: String(row.product || '').trim() || 'Unspecified',
+    category: veProductName(row.product) || 'Unspecified',
     status: String(row.status || '').trim() || 'Unspecified',
     amount: amountOrZero(row.amount),
     accountId: String(row.fund_account_id || ''),
@@ -439,7 +445,7 @@ function mapBankTransaction(row) {
 function mapProduct(row) {
   return {
     id: String(row.id || row.name || ''),
-    name: String(row.name || '').trim() || 'Unnamed plan',
+    name: veProductName(row.name) || 'Unnamed plan',
     category: String(row.category || '').trim() || 'Unspecified',
     shared: row.is_shared_plan === true,
     slots: row.slots_per_account == null ? null : Number(row.slots_per_account),
