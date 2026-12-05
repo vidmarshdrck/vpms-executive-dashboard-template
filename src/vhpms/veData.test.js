@@ -253,12 +253,16 @@ test('the authenticated read lists safe columns and drops a secret if one is ret
   }
   const client = { from, schema() { return { from } } }
   let options
+  let partial
   const model = await fetchVeWorkspace({
     env: { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' },
     token: 'owner-token',
     today: TODAY,
+    onPartial: (value) => { partial = value },
     createClient: (url, key, next) => { options = { url, key, next }; return client },
   })
+  assert.equal(partial.access.familyAccounts, 'ok')
+  assert.equal(partial.access.marketing, 'loading')
   assert.equal(options.url, 'https://example.supabase.co')
   assert.equal(await options.next.accessToken(), 'owner-token')
   assert.equal(options.next.global.headers.Authorization, 'Bearer owner-token')

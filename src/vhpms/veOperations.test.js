@@ -61,9 +61,10 @@ test('income records the number of months paid without splitting the ledger move
 })
 
 test('income keeps the payer and combo products in the bank ledger', () => {
-  const [row] = fundRows({ direction: 'income', account_id: 'zmw', amount: 310, occurred_at: '2026-12-05T12:00', reference: 'TEST-RECEIPT', payer_name: 'Test Customer', products: ['Netflix 4KHD', 'Apple Music'], months_paid: 2, category: 'Netflix 4KHD' }, accounts)
+  const [row] = fundRows({ direction: 'income', account_id: 'zmw', amount: 310, occurred_at: '2026-12-05T12:00', reference: 'TEST-RECEIPT', payer_name: 'Test Customer', payer_cid: 'C1', products: ['Netflix 4KHD', 'Apple Music'], months_paid: 2, category: 'Netflix 4KHD' }, accounts)
   assert.equal(row.reference, 'TEST-RECEIPT')
   assert.equal(row.description, 'Test Customer')
+  assert.equal(row.customer_id, 'C1')
   assert.equal(row.category, 'Netflix 4KHD + Apple Music')
   assert.equal(row.months_paid, 2)
 })

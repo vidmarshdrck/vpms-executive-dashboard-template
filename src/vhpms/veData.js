@@ -6,6 +6,7 @@ import { formatAmount } from './workspaceCharts.js'
 import { slicesBy } from './books.js'
 import { monthLabel } from './fundsMonth.js'
 import { memberBilling } from './veMemberBilling.js'
+import { customerPaymentRows } from './veCustomerLedger.js'
 import { veProductName } from './veProductName.js'
 import { dateInPeriod, periodBounds } from './reportingPeriod.js'
 export { VE_UPCOMING } from './veUpcoming.js'
@@ -16,9 +17,9 @@ export const ORDER_COLUMNS = 'oid,date,amount,product,months,cid,status,fund_acc
 export const EXPENSE_COLUMNS = 'id,date,amount,category,family_account_id,status,payee,fund_account_id,transaction_id,txn_at,slot_no,months'
 export const MARKETING_COLUMNS = 'id,date,channel,campaign,content_type,hook_used,cta_used,amount,impressions,clicks,conversions,cac,scheduled_at,post_format,media_path,publication_status'
 export const SPEND_COLUMNS = 'id,date,channel,campaign,amount,impressions,clicks,conversions,cac'
-export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,is_active,activation_transaction_id,activation_bank_transaction_id'
+export const PRODUCT_COLUMNS = 'id,name,category,is_shared_plan,slots_per_account,default_months,price_zmw,provider_cost_usd,is_active,activation_transaction_id,activation_bank_transaction_id'
 export const BANK_ACCOUNT_COLUMNS = 'id,label,bank,currency,account_last4,opening_balance,reported_balance,cards,created_at'
-export const BANK_TXN_COLUMNS = 'id,account_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
+export const BANK_TXN_COLUMNS = 'id,account_id,customer_id,txn_date,description,reference,amount,balance,category,orig_amount_usd,fx_rate,txn_at,family_account_id,slot_no,months_paid,fx_quoted_at,fx_source,fx_evidence,transfer_group'
 export const AGENT_COLUMNS = 'aaid,name,phone,email'
 
 export const COPY = {
@@ -221,7 +222,7 @@ export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, 
   const expenseRows = readable(access.expenses) ? (expenses || []).filter((row) => !expenseReferences.has(financeReference(row))) : []
   for (const row of ledger) {
     const amount = Math.abs(row.amount) * (currencies.get(row.accountId) === 'USD' ? row.fxRate : 1)
-    const movement = { id: `bank-${row.id}`, date: row.date, kind: row.amount > 0 ? 'income' : 'expense', title: row.description || row.category, category: row.category, amount, reference: row.reference, familyAccountId: row.familyAccountId }
+    const movement = { id: `bank-${row.id}`, cid: row.customerId, date: row.date, kind: row.amount > 0 ? 'income' : 'expense', title: row.description || row.category, category: row.category, amount, reference: row.reference, familyAccountId: row.familyAccountId }
     if (row.amount > 0) incomeRows.push(movement)
     else expenseRows.push(movement)
   }
@@ -234,6 +235,11 @@ export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, 
 
 export function ownerLifetimeValues(accounts, incomeRows, sourceIncome = []) {
   const familyOwner = new Map((accounts || []).map((account) => [String(account.id), account.agentId || `family:${account.id}`]))
+  const customerOwners = new Map()
+  for (const account of accounts || []) for (const member of account.members || []) {
+    if (!customerOwners.has(member.cid)) customerOwners.set(member.cid, new Set())
+    customerOwners.get(member.cid).add(account.agentId || `family:${account.id}`)
+  }
   const totals = new Map()
   for (const payment of incomeRows || []) {
     if (!(Number(payment.amount) > 0)) continue
@@ -244,6 +250,7 @@ export function ownerLifetimeValues(accounts, incomeRows, sourceIncome = []) {
         .map((row) => familyOwner.get(String(row.familyAccountId))).filter(Boolean))
       if (matchingOwners.size === 1) owner = [...matchingOwners][0]
     }
+    if (!owner && payment.cid && customerOwners.get(payment.cid)?.size === 1) owner = [...customerOwners.get(payment.cid)][0]
     if (owner) totals.set(owner, Math.round(((totals.get(owner) || 0) + Number(payment.amount)) * 100) / 100)
   }
   return totals
@@ -423,6 +430,7 @@ function mapBankTransaction(row) {
   return {
     id: String(row.id ?? ''),
     accountId: String(row.account_id || ''),
+    customerId: String(row.customer_id || ''),
     date: isoDate(row.txn_date),
     description: String(row.description || '').trim(),
     reference: String(row.reference || '').trim(),
@@ -451,6 +459,7 @@ function mapProduct(row) {
     slots: row.slots_per_account == null ? null : Number(row.slots_per_account),
     months: row.default_months == null ? null : Number(row.default_months),
     price: parseAmount(row.price_zmw),
+    providerCostUsd: parseAmount(row.provider_cost_usd),
     active: row.is_active !== false,
     activationTransactionId: String(row.activation_transaction_id || ''),
     activationBankTransactionId: row.activation_bank_transaction_id == null ? '' : String(row.activation_bank_transaction_id),
@@ -692,18 +701,24 @@ export function buildWorkspace(sources, today = todayIso()) {
   const bankTxnSource = sources.bankTransactions || { access: 'empty', rows: [] }
   const bankAccounts = bankSource.access === 'ok' ? bankSource.rows.map(mapBankAccount).sort((a, b) => a.currency.localeCompare(b.currency) || a.label.localeCompare(b.label)) : []
   const bankTransactions = bankTxnSource.access === 'ok' ? bankTxnSource.rows.map(mapBankTransaction) : []
+  for (const customer of customers) {
+    const paymentsForCustomer = customerPaymentRows(customer, income, bankTransactions, customers, products)
+    const recorded = paymentsForCustomer.reduce((sum, row) => sum + row.amount, 0)
+    customer.totalSpent = Math.max(customer.totalSpent, Math.round(recorded * 100) / 100)
+    const latest = paymentsForCustomer[0]
+    if (latest) {
+      const samePayment = paymentsForCustomer.filter((row) => row.paidDate === latest.paidDate && row.reference === latest.reference)
+      const amount = samePayment.reduce((sum, row) => sum + row.amount, 0)
+      if (!customer.lastPayment || latest.paidDate > customer.lastPayment.date) customer.lastPayment = { date: latest.paidDate, amount }
+    }
+  }
+  for (const account of accounts) for (const member of account.members) member.ltv = customers.find((customer) => customer.id === member.cid)?.totalSpent ?? member.ltv
   const financeRows = veFinanceRows(income, expenses, bankTransactions, bankAccounts, {
     orders: sources.orders.access, expenses: sources.expenses.access,
     bankTransactions: bankTxnSource.access, bankAccounts: bankSource.access,
   })
   const ownerLtv = ownerLifetimeValues(accounts, financeRows.incomeRows, income)
   for (const account of accounts) account.ownerLtv = ownerLtv.get(account.agentId || `family:${account.id}`) ?? null
-  const bankById = new Map(bankTransactions.map((row) => [row.id, row]))
-  for (const customer of customers) {
-    const payment = bankById.get(customer.paymentBankTransactionId)
-    if (!payment || payment.amount <= 0) continue
-    if (!customer.lastPayment || payment.date > customer.lastPayment.date) customer.lastPayment = { date: payment.date, amount: payment.amount }
-  }
   const connected = new Set(accounts.flatMap((account) => account.members.map((member) => member.cid)))
   return {
     today,
@@ -801,11 +816,11 @@ function readTable(client, schema, table, columns, orderColumn) {
   return readScopedTable(client, schema, table, columns, orderColumn)
 }
 
-export async function fetchVeWorkspace({ env = {}, token = '', today = todayIso(), createClient: factory = createClient } = {}) {
+export async function fetchVeWorkspace({ env = {}, token = '', today = todayIso(), createClient: factory = createClient, onPartial } = {}) {
   if (!token) return buildWorkspace(emptySources('signed-out'), today)
   const client = createVeClient(env, token, factory)
   if (!client) return buildWorkspace(emptySources('unconfigured'), today)
-  const [familyAccounts, customers, orders, expenses, marketing, marketingSpend, products, bankAccounts, bankTransactions, accountAgents, reconciliation] = await Promise.all([
+  const requests = [
     readTable(client, 'public', 'family_accounts', FAMILY_COLUMNS, 'fid'),
     readTable(client, 'public', 'customers', CUSTOMER_COLUMNS, 'name'),
     readTable(client, 'public', 'orders', ORDER_COLUMNS, 'date'),
@@ -817,6 +832,13 @@ export async function fetchVeWorkspace({ env = {}, token = '', today = todayIso(
     readTable(client, 'public', 've_bank_transactions', BANK_TXN_COLUMNS, 'txn_date'),
     readTable(client, 'public', 'account_agents', AGENT_COLUMNS, 'name'),
     readScopedTable(client, 'public', 'vhpms_activities', 'id,business_id,task_id,event,after_value,created_at', 'created_at', [{ op: 'eq', column: 'business_id', value: 'VE' }, { op: 'eq', column: 'event', value: 've_family_reconciliation_v1' }]),
-  ])
+  ]
+  const coreIndices = [0, 1, 2, 3, 6, 7, 8, 9]
+  const [familyAccounts, customers, orders, expenses, products, bankAccounts, bankTransactions, accountAgents] = await Promise.all(coreIndices.map((index) => requests[index]))
+  if (onPartial) {
+    const pending = emptySources('loading')
+    onPartial(buildWorkspace({ ...pending, familyAccounts, customers, orders, expenses, products, bankAccounts, bankTransactions, accountAgents }, today))
+  }
+  const [marketing, marketingSpend, reconciliation] = await Promise.all([requests[4], requests[5], requests[10]])
   return buildWorkspace({ familyAccounts, customers, orders, expenses, marketing, marketingSpend, products, bankAccounts, bankTransactions, accountAgents, reconciliation }, today)
 }

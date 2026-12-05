@@ -108,9 +108,9 @@ Rules:
 - Do not select password columns. There is no email column on `family_accounts` or `customers`; do not fake one.
 - Customer phone numbers are used only for the WhatsApp link.
 
-Income on Overview is the sum of `public.orders.amount` in the selected period. Expenses are the sum of `public.expenses.amount` in that period. Profit generated is income minus expenses. Balance on hand is the closing bank balance: the latest `ve_bank_transactions.balance` on or before the period end, summed per currency, or the opening balance when that account has no earlier transaction. With no bank account the tile says “No bank account connected”. When the bank tables are blocked, the tile shows the same dash as a blocked income tile and the note “Bank accounts are not visible to this account.” or “Bank transactions are not visible to this account.” There is no separate profit ledger.
+Income on Overview combines recorded order income and ZMW bank income in the selected period, deduplicating matching transaction IDs. Expenses combine recorded expenses and bank debits in the same way. Profit generated is income minus expenses. Balance on hand is the closing bank balance: the latest `ve_bank_transactions.balance` on or before the period end, summed per currency, or the opening balance when that account has no earlier transaction. With no bank account the tile says “No bank account connected”. When the bank tables are blocked, the tile shows the same dash as a blocked income tile and the note “Bank accounts are not visible to this account.” or “Bank transactions are not visible to this account.” There is no separate profit ledger.
 
-Last payment for a customer is the latest `public.orders` row for that `cid` (latest date, then the larger amount on that date).
+Last payment for a customer comes from the latest linked order or fund income. New fund income stores `customer_id` when an existing customer is chosen; legacy entries are matched by a unique exact customer name or the customer’s linked bank transaction ID. Combo payments are split across products and months in the profile without splitting the bank transaction.
 
 ## 5. Checks
 
@@ -142,6 +142,8 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key only>
 ```
 
 Optional sign-in and SMS variables are listed in `.env.example` (`VITE_VHPMS_ADMIN_EMAIL`, `VITE_VHPMS_USER_EMAILS`, `VITE_VHPMS_AUTH_URL`, `VITE_VHPMS_SMS_URL`). Do not commit the admin email or any password.
+
+Before deploying this preview branch, apply these staged VE SQL files in order after the existing dashboard extensions: `sql/20261205_ve_family_explicit_slot.sql`, `sql/20261205_ve_income_customer_link.sql`, and `sql/20261205_ve_provider_cost.sql`. The preview branch does not apply SQL to the live database. `provider_cost_usd` is entered from VE's own provider invoice or statement; an unknown cost stays blank.
 
 The public VE sample-data preview accepts `estatembo` by verifying the entered test password through the existing owner sign-in and then shows Esther's staff profile. It stores only the preview session marker, never the owner access token. This is a preview-only alias; before live use, provision Esther's own verified authentication identity and staff permissions.
 

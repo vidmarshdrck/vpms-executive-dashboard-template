@@ -53,7 +53,7 @@ export function fundRows(input, accounts) {
   const reference = required(input.reference || input.description, 'Transaction ID')
   const products = Array.isArray(input.products) ? input.products.filter(Boolean) : []
   const description = direction === 'income' ? String(input.payer_name || '').trim() || reference : direction === 'expense' && input.category === 'Other' ? required(input.expense_detail, 'Expense detail') : reference
-  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, reference, family_account_id: family, slot_no: slot }
+  const base = { txn_date: String(input.occurred_at).slice(0, 10), txn_at: at, description, reference, customer_id: direction === 'income' ? String(input.payer_cid || '').trim() || null : null, family_account_id: family, slot_no: slot }
   if (direction !== 'transfer') {
     if (!['income', 'expense'].includes(direction)) throw new Error('Choose income, expense, or transfer.')
     const months = Number(input.months_paid == null || input.months_paid === '' ? 1 : input.months_paid)
@@ -310,6 +310,8 @@ export async function saveProduct(token, input, id = '', env) {
   const months = Number(input.default_months || 2)
   if (!Number.isInteger(months) || months < 2 || months > 36) throw new Error('Minimum months must be from 2 to 36.')
   const price = positive(input.price_zmw, 'Price per month')
+  const providerCostUsd = input.provider_cost_usd === '' || input.provider_cost_usd == null ? null : Number(input.provider_cost_usd)
+  if (providerCostUsd != null && (!Number.isFinite(providerCostUsd) || providerCostUsd < 0)) throw new Error('Enter a valid provider USD cost.')
   const root = clientFor(token, env)
   const reference = String(input.activation_transaction_id || '').trim()
   let expense = null
@@ -322,7 +324,7 @@ export async function saveProduct(token, input, id = '', env) {
     if (linked.error) throw new Error(`Could not check linked plan expenses: ${linked.error.message}`)
     expense = matchPlanExpense(reference, ledger.data, (linked.data || []).filter((row) => String(row.id) !== String(id)))
   }
-  const row = { name: required(input.name, 'Plan name'), category: required(input.category, 'Category'), slots_per_account: slots, default_months: months, price_zmw: price }
+  const row = { name: required(input.name, 'Plan name'), category: required(input.category, 'Category'), slots_per_account: slots, default_months: months, price_zmw: price, provider_cost_usd: providerCostUsd }
   if (!id) Object.assign(row, { is_shared_plan: true, is_active: Boolean(expense) })
   if (expense) Object.assign(row, { activation_transaction_id: expense.reference, activation_bank_transaction_id: expense.id, is_active: true })
   const client = root.schema('ve').from('products')
