@@ -5,7 +5,7 @@ import { familyDisplayId } from './veFamilyIds.js'
 export function accountPerformance(accounts, transactions, start = '', end = '') {
   return (accounts || []).map((account) => {
     const rows = (transactions || []).filter((row) => row.accountId === account.id && (!start || row.date >= start) && (!end || row.date <= end))
-    const external = rows.filter((row) => !row.transferGroup && !/^(internal_transfer_out|transfer_in)$/i.test(row.category || ''))
+    const external = rows.filter((row) => (!row.transferGroup || row.category === 'Transaction fees') && !/^(internal_transfer_out|transfer_in)$/i.test(row.category || ''))
     return {
       ...account,
       activity: rows.length,

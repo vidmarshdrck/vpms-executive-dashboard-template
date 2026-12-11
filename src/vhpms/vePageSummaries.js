@@ -1,4 +1,4 @@
-const isTransfer = (row) => Boolean(row.transferGroup) || /^(internal_transfer_out|transfer_in)$/i.test(String(row.category || ''))
+const isTransfer = (row) => (Boolean(row.transferGroup) && row.category !== 'Transaction fees') || /^(internal_transfer_out|transfer_in)$/i.test(String(row.category || ''))
 
 export function familySummary(accounts) {
   const rows = accounts || []

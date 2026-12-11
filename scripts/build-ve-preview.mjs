@@ -26,6 +26,7 @@ if (!stylesheet) throw new Error('Build the application before the VE preview.')
 const bundle = await build({
   entryPoints: [new URL('./ve-workspace-harness.jsx', import.meta.url).pathname],
   bundle: true,
+  minify: true,
   write: false,
   format: 'iife',
   platform: 'browser',

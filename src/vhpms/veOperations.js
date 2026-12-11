@@ -73,9 +73,14 @@ export function fundRows(input, accounts) {
     quote = { fx_rate: rate, fx_quoted_at: quotedAt, fx_source: 'First Capital Bank Zambia · USD sell', fx_evidence: required(input.fx_evidence, 'FCB quote or receipt reference') }
   }
   const group = crypto.randomUUID()
+  const fee = Number(input.transfer_fee || 0)
+  if (!Number.isFinite(fee) || fee < 0) throw new Error('Transfer fee must be zero or more.')
+  const feeAccount = String(input.fee_account_id || account.id)
+  if (fee > 0 && ![String(account.id), String(destination.id)].includes(feeAccount)) throw new Error('Charge the fee to a transfer account.')
   return [
     { ...base, account_id: account.id, amount: -amount, category: 'internal_transfer_out', transfer_group: group, ...quote },
     { ...base, account_id: destination.id, amount: received, category: 'transfer_in', transfer_group: group, orig_amount_usd: destination.currency === 'USD' ? received : null, ...quote },
+    ...(fee > 0 ? [{ ...base, account_id: feeAccount, amount: -fee, category: 'Transaction fees', transfer_group: group }] : []),
   ]
 }
 
@@ -296,7 +301,7 @@ export async function moveFamilyMember(token, sourceId, slot, cid, targetId = ''
 
 export function updateFamilyActivity(token, id, activity, env) {
   if (!['Active', 'Inactive'].includes(activity)) throw new Error('Choose Active or Inactive.')
-  return updateOne(token, 'family_accounts', 'fid', id, { activity_status: activity }, env)
+  return updateOne(token, 'family_accounts', 'fid', id, { activity_status: activity, ...(activity === 'Inactive' ? { paid_status: 'Unpaid' } : {}) }, env)
 }
 
 export function updateProductActive(token, id, active, env) {

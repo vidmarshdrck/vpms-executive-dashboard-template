@@ -9,72 +9,45 @@ CREATE OR REPLACE FUNCTION public.ve_replace_bank_movement(p_id bigint, p_rows j
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE
   original public.ve_bank_transactions%ROWTYPE;
-  sibling_id bigint;
-  second_row jsonb;
-  first_row jsonb;
+  movement jsonb;
+  entry_index integer;
 BEGIN
-  IF jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) NOT IN (1, 2) THEN
-    RAISE EXCEPTION 'Expected one movement or two transfer legs';
+  IF jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) NOT BETWEEN 1 AND 3 THEN
+    RAISE EXCEPTION 'Expected one movement, two transfer legs, or two legs and a fee';
   END IF;
   SELECT * INTO original FROM public.ve_bank_transactions WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Transaction is unavailable'; END IF;
   IF original.transfer_group IS NOT NULL THEN
-    IF (SELECT count(*) FROM public.ve_bank_transactions WHERE transfer_group = original.transfer_group) <> 2 THEN
-      RAISE EXCEPTION 'Transfer group must contain exactly two legs';
-    END IF;
-    SELECT id INTO sibling_id FROM public.ve_bank_transactions
-      WHERE transfer_group = original.transfer_group AND id <> p_id FOR UPDATE;
-    IF sibling_id IS NULL THEN RAISE EXCEPTION 'Transfer partner is unavailable'; END IF;
+    PERFORM id FROM public.ve_bank_transactions WHERE transfer_group = original.transfer_group FOR UPDATE;
+    DELETE FROM public.ve_bank_transactions WHERE transfer_group = original.transfer_group AND id <> p_id;
   END IF;
-  first_row := p_rows -> 0;
-  second_row := p_rows -> 1;
+  movement := p_rows -> 0;
   UPDATE public.ve_bank_transactions SET
-    account_id = (first_row ->> 'account_id'),
-    txn_date = (first_row ->> 'txn_date')::date,
-    txn_at = (first_row ->> 'txn_at')::timestamptz,
-    amount = (first_row ->> 'amount')::numeric,
-    description = first_row ->> 'description',
-    reference = first_row ->> 'reference',
-    customer_id = first_row ->> 'customer_id',
-    due_at_payment = (first_row ->> 'due_at_payment')::date,
-    category = first_row ->> 'category',
-    family_account_id = first_row ->> 'family_account_id',
-    slot_no = (first_row ->> 'slot_no')::smallint,
-    months_paid = (first_row ->> 'months_paid')::smallint,
-    transfer_group = (first_row ->> 'transfer_group')::uuid,
-    orig_amount_usd = (first_row ->> 'orig_amount_usd')::numeric,
-    fx_rate = (first_row ->> 'fx_rate')::numeric,
-    fx_quoted_at = (first_row ->> 'fx_quoted_at')::timestamptz,
-    fx_source = first_row ->> 'fx_source',
-    fx_evidence = first_row ->> 'fx_evidence'
+    account_id = movement ->> 'account_id',
+    txn_date = (movement ->> 'txn_date')::date,
+    txn_at = (movement ->> 'txn_at')::timestamptz,
+    amount = (movement ->> 'amount')::numeric,
+    description = movement ->> 'description',
+    reference = movement ->> 'reference',
+    customer_id = movement ->> 'customer_id',
+    due_at_payment = (movement ->> 'due_at_payment')::date,
+    category = movement ->> 'category',
+    family_account_id = movement ->> 'family_account_id',
+    slot_no = (movement ->> 'slot_no')::smallint,
+    months_paid = (movement ->> 'months_paid')::smallint,
+    transfer_group = (movement ->> 'transfer_group')::uuid,
+    orig_amount_usd = (movement ->> 'orig_amount_usd')::numeric,
+    fx_rate = (movement ->> 'fx_rate')::numeric,
+    fx_quoted_at = (movement ->> 'fx_quoted_at')::timestamptz,
+    fx_source = movement ->> 'fx_source',
+    fx_evidence = movement ->> 'fx_evidence'
     WHERE id = p_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Transaction could not be updated'; END IF;
-  IF second_row IS NULL THEN
-    IF sibling_id IS NOT NULL THEN
-      DELETE FROM public.ve_bank_transactions WHERE id = sibling_id;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Transfer partner could not be removed'; END IF;
-    END IF;
-  ELSIF sibling_id IS NULL THEN
+  FOR entry_index IN 1..jsonb_array_length(p_rows) - 1 LOOP
+    movement := p_rows -> entry_index;
     INSERT INTO public.ve_bank_transactions (account_id, customer_id, due_at_payment, txn_date, txn_at, amount, description, reference, category, family_account_id, slot_no, months_paid, transfer_group, orig_amount_usd, fx_rate, fx_quoted_at, fx_source, fx_evidence)
-    VALUES ((second_row ->> 'account_id'), second_row ->> 'customer_id', (second_row ->> 'due_at_payment')::date, (second_row ->> 'txn_date')::date, (second_row ->> 'txn_at')::timestamptz, (second_row ->> 'amount')::numeric, second_row ->> 'description', second_row ->> 'reference', second_row ->> 'category', second_row ->> 'family_account_id', (second_row ->> 'slot_no')::smallint, (second_row ->> 'months_paid')::smallint, (second_row ->> 'transfer_group')::uuid, (second_row ->> 'orig_amount_usd')::numeric, (second_row ->> 'fx_rate')::numeric, (second_row ->> 'fx_quoted_at')::timestamptz, second_row ->> 'fx_source', second_row ->> 'fx_evidence');
-  ELSE
-    UPDATE public.ve_bank_transactions SET
-      account_id = (second_row ->> 'account_id'), txn_date = (second_row ->> 'txn_date')::date,
-      txn_at = (second_row ->> 'txn_at')::timestamptz, amount = (second_row ->> 'amount')::numeric,
-      description = second_row ->> 'description', reference = second_row ->> 'reference',
-      customer_id = second_row ->> 'customer_id',
-      due_at_payment = (second_row ->> 'due_at_payment')::date,
-      category = second_row ->> 'category', family_account_id = second_row ->> 'family_account_id',
-      slot_no = (second_row ->> 'slot_no')::smallint,
-      months_paid = (second_row ->> 'months_paid')::smallint,
-      transfer_group = (second_row ->> 'transfer_group')::uuid,
-      orig_amount_usd = (second_row ->> 'orig_amount_usd')::numeric,
-      fx_rate = (second_row ->> 'fx_rate')::numeric,
-      fx_quoted_at = (second_row ->> 'fx_quoted_at')::timestamptz,
-      fx_source = second_row ->> 'fx_source', fx_evidence = second_row ->> 'fx_evidence'
-      WHERE id = sibling_id;
-    IF NOT FOUND THEN RAISE EXCEPTION 'Transfer partner could not be updated'; END IF;
-  END IF;
+    VALUES (movement ->> 'account_id', movement ->> 'customer_id', (movement ->> 'due_at_payment')::date, (movement ->> 'txn_date')::date, (movement ->> 'txn_at')::timestamptz, (movement ->> 'amount')::numeric, movement ->> 'description', movement ->> 'reference', movement ->> 'category', movement ->> 'family_account_id', (movement ->> 'slot_no')::smallint, (movement ->> 'months_paid')::smallint, (movement ->> 'transfer_group')::uuid, (movement ->> 'orig_amount_usd')::numeric, (movement ->> 'fx_rate')::numeric, (movement ->> 'fx_quoted_at')::timestamptz, movement ->> 'fx_source', movement ->> 'fx_evidence');
+  END LOOP;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.ve_replace_bank_movement(bigint, jsonb) FROM PUBLIC, anon;

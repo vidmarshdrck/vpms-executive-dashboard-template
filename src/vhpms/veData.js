@@ -145,7 +145,9 @@ function mapCustomer(row) {
     joined: isoDate(row.date_joined),
     paymentTransactionId: String(row.payment_transaction_id || ''),
     paymentBankTransactionId: row.payment_bank_transaction_id == null ? '' : String(row.payment_bank_transaction_id),
+    claimedPaymentIds: Array.isArray(row.claimed_payment_ids) ? row.claimed_payment_ids.map(String) : [],
     paymentProducts: Array.isArray(row.payment_products) ? row.payment_products.map((name) => String(name).trim()).filter(Boolean) : [],
+    productDueDates: row.product_due_dates && typeof row.product_due_dates === 'object' ? row.product_due_dates : {},
     products: productList(row.products) || 'None',
     status: String(row.status || '').trim() || 'Unspecified',
     totalSpent: amountOrZero(row.total_spent),
@@ -213,7 +215,7 @@ export function veFinanceRows(income, expenses, bankTransactions, bankAccounts, 
   const bankReadable = readable(access.bankTransactions) && readable(access.bankAccounts)
   const currencies = new Map((bankAccounts || []).map((row) => [row.id, row.currency]))
   const ledger = bankReadable ? (bankTransactions || []).filter((row) =>
-    !row.transferGroup && !/^(transfer|transfer_in|internal_transfer_out|transferring)$/i.test(row.category)
+    (!row.transferGroup || row.category === 'Transaction fees') && !/^(transfer|transfer_in|internal_transfer_out|transferring)$/i.test(row.category)
     && row.amount !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(row.date)
     && (currencies.get(row.accountId) === 'ZMW' || (currencies.get(row.accountId) === 'USD' && row.fxRate > 0))) : []
   const incomeReferences = new Set(ledger.filter((row) => row.amount > 0).map(financeReference).filter(Boolean))
@@ -295,6 +297,7 @@ function mapAccount(row, customers, today, agents, orders, bankTransactions) {
     activity: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : accountActivity(row.due_date, today),
     activityOverride: ['Active', 'Inactive'].includes(row.activity_status) ? row.activity_status : '',
     paidStatus: String(row.paid_status || '').trim() || 'Unspecified',
+    paymentBankTransactionId: String(row.payment_bank_transaction_id || ''),
     slotsTotal: Number(row.slots_total) || 0,
     slotsTaken: Number(row.slots_taken) || 0,
     email: recordedEmail.includes('@') ? recordedEmail : '',
