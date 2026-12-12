@@ -1,6 +1,7 @@
 import { createVeClient } from './veData.js'
 import { findOwnerByNameOrEmail } from './veOwnerMatch.js'
 import { matchCustomerPayment, matchPlanExpense } from './veCustomerPayments.js'
+import { nextCustomerId } from './vePreviewRules.js'
 
 const MEDIA_BUCKET = 've-post-media'
 const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime'])
@@ -86,6 +87,9 @@ export function fundRows(input, accounts) {
 
 export async function addCustomer(token, input, env) {
   const client = clientFor(token, env)
+  const existingIds = await client.from('customers').select('cid')
+  if (existingIds.error) throw new Error(`Could not read customer IDs: ${existingIds.error.message}`)
+  const cid = nextCustomerId(existingIds.data || [])
   const products = Array.isArray(input.products) ? input.products.filter(Boolean) : input.product ? [String(input.product)] : []
   const paymentRequested = input.payment_status === 'PAID'
   if (paymentRequested && !products.length) throw new Error('Choose a product before linking a payment.')
@@ -100,14 +104,17 @@ export async function addCustomer(token, input, env) {
     if (linked.error) throw new Error(`Could not check existing customer payments: ${linked.error.message}`)
     payment = matchCustomerPayment(reference, ledger.data, linked.data)
   }
-  return insert(client, 'customers', {
-    cid: crypto.randomUUID(), name: required(input.name, 'Name'), nickname: String(input.nickname || '').trim() || null, phone: String(input.phone || '').trim() || null, email: String(input.email || '').trim() || null,
+  const contact = customerContactFields(input)
+  const saved = await insert(client, 'customers', {
+    cid, ...contact,
     products, status: payment ? 'PAID' : 'LEAD',
     due_date: payment?.dueDate || null, date_joined: new Date().toISOString().slice(0, 10),
     payment_transaction_id: payment?.reference || null, payment_bank_transaction_id: payment?.id || null,
     payment_products: payment ? products : null,
     total_spent: payment?.amount || 0,
   })
+  assertSavedContact(saved, contact)
+  return saved
 }
 
 export async function addFamilyAccount(token, input, env) {
@@ -234,6 +241,28 @@ async function updateOne(token, table, key, id, changes, env, schema = 'public')
   const result = await source.update(changes).eq(key, id).select().single()
   if (result.error) throw new Error(`Could not update ${table}: ${result.error.message}`)
   return result.data
+}
+
+function customerContactFields(input) {
+  return {
+    name: required(input.name, 'Name'),
+    nickname: String(input.nickname || '').trim() || null,
+    phone: String(input.phone || '').trim() || null,
+    email: String(input.email || '').trim() || null,
+  }
+}
+
+function assertSavedContact(saved, requested) {
+  for (const key of Object.keys(requested)) {
+    if (String(saved?.[key] ?? '') !== String(requested[key] ?? '')) throw new Error(`Supabase did not return the full saved ${key}. Check the customers column and database policies.`)
+  }
+}
+
+export async function updateCustomerContact(token, id, input, env) {
+  const requested = customerContactFields(input)
+  const saved = await updateOne(token, 'customers', 'cid', id, requested, env)
+  assertSavedContact(saved, requested)
+  return saved
 }
 
 export function updateCustomerStatus(token, id, status, env) {

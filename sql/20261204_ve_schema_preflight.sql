@@ -58,11 +58,11 @@ WHERE c.relkind IN ('r', 'p') AND n.nspname IN ('public', 've')
                     've_bank_transactions','products')
 ORDER BY relation;
 
--- The renamed IDs and the bank transaction ID must have compatible types.
-SELECT c.table_schema || '.' || c.table_name AS relation, c.column_name, c.data_type
+-- Check ID types and confirm the customer phone field can hold a full number.
+SELECT c.table_schema || '.' || c.table_name AS relation, c.column_name, c.data_type, c.character_maximum_length
 FROM information_schema.columns c
 WHERE (c.table_schema, c.table_name, c.column_name) IN (
-  ('public','customers','cid'), ('public','orders','oid'), ('public','orders','cid'),
+  ('public','customers','cid'), ('public','customers','phone'), ('public','orders','oid'), ('public','orders','cid'),
   ('public','family_accounts','fid'), ('public','family_accounts','aaid'),
   ('public','account_agents','aaid'), ('public','ve_bank_transactions','id'),
   ('ve','products','id'))

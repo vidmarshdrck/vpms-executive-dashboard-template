@@ -1,9 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fundRows, transferUsd, updateProductActive } from './veOperations.js'
+import { addCustomer, fundRows, transferUsd, updateCustomerContact, updateProductActive } from './veOperations.js'
 import { accountClosingBalance } from './bankBudget.js'
 
 const accounts = [{ id: 'zmw', currency: 'ZMW' }, { id: 'usd', currency: 'USD' }]
+
+test('customer create and contact edit preserve every phone digit in Supabase writes', async () => {
+  const originalFetch = globalThis.fetch
+  const writes = []
+  globalThis.fetch = async (_url, init) => {
+    const method = init.method || 'GET'
+    if (method === 'GET') return new Response(JSON.stringify([{ cid: 'V001' }]), { status: 200, headers: { 'content-type': 'application/json' } })
+    const row = JSON.parse(init.body)
+    writes.push({ method, row })
+    return new Response(JSON.stringify(row), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const env = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' }
+    const phone = '+260 97 123 4567'
+    await addCustomer('owner-token', { name: 'Full Number', phone }, env)
+    await updateCustomerContact('owner-token', 'V002', { name: 'Full Number', phone, email: 'customer@example.com' }, env)
+    assert.deepEqual(writes.map(({ method, row }) => [method, row.cid, row.phone]), [['POST', 'V002', phone], ['PATCH', undefined, phone]])
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('customer edit reports a shortened phone returned by the database', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (_url, init) => new Response(JSON.stringify({ ...JSON.parse(init.body), phone: '0971234' }), { status: 200, headers: { 'content-type': 'application/json' } })
+  try {
+    const env = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' }
+    await assert.rejects(updateCustomerContact('owner-token', 'V002', { name: 'Full Number', phone: '0971234567' }, env), /full saved phone/)
+  } finally { globalThis.fetch = originalFetch }
+})
 
 test('plan status writes Active and Disabled directly, even without an expense link', async () => {
   const originalFetch = globalThis.fetch
