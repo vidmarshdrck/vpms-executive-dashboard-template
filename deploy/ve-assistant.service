@@ -1,0 +1,20 @@
+[Unit]
+Description=VE Barnabas proposal service for VPMS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=shadrickvidmar
+Group=shadrickvidmar
+WorkingDirectory=/home/shadrickvidmar/Projects/vhpms-release-e0156ac
+EnvironmentFile=/home/shadrickvidmar/Projects/vhpms-release-e0156ac/.env.local
+Environment=NODE_ENV=production
+Environment=VE_ASSISTANT_PORT=8098
+ExecStart=/usr/bin/node /home/shadrickvidmar/Projects/vhpms-release-e0156ac/server/ve-assistant.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
