@@ -1,0 +1,24 @@
+.ve-barnabas { position: fixed; right: 22px; bottom: 20px; z-index: 90; font-family: inherit; }
+.ve-barnabas-head { width: 58px; height: 58px; border: 2px solid white; border-radius: 50%; background: #1454c0; color: white; box-shadow: 0 10px 28px #0b2a5a55; cursor: pointer; font-size: 29px; }
+.ve-barnabas-panel { position: absolute; right: 0; bottom: 72px; width: min(390px, calc(100vw - 28px)); max-height: min(610px, calc(100vh - 110px)); overflow: auto; border: 1px solid #a9c7f3; border-radius: 18px; background: #f7faff; box-shadow: 0 18px 50px #0b2a5a44; color: #173052; }
+.ve-barnabas-panel header { display: flex; align-items: center; gap: 10px; padding: 13px 15px; background: #1454c0; color: white; }
+.ve-barnabas-avatar { font-size: 24px; }
+.ve-barnabas-panel header strong, .ve-barnabas-panel header small { display: block; }
+.ve-barnabas-panel header small { opacity: .8; }
+.ve-barnabas-panel header button { margin-left: auto; border: 0; background: transparent; color: white; font-size: 25px; cursor: pointer; }
+.ve-barnabas-body { padding: 16px; }
+.ve-barnabas-body p { margin: 0 0 14px; line-height: 1.45; }
+.ve-barnabas-body label { display: block; margin-bottom: 7px; font-weight: 650; }
+.ve-barnabas-body textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 11px; border: 1px solid #adc4e5; border-radius: 10px; font: inherit; color: #173052; background: white; }
+.ve-barnabas-actions { display: flex; gap: 7px; margin-top: 10px; }
+.ve-barnabas-actions button { flex: 1; padding: 9px 10px; border-radius: 10px; border: 1px solid #9bb9e4; background: white; color: #1454c0; font: inherit; font-weight: 650; cursor: pointer; }
+.ve-barnabas-actions button:last-child { border-color: #1454c0; background: #1454c0; color: white; }
+.ve-barnabas-actions button:disabled { opacity: .5; cursor: default; }
+.ve-barnabas-reply { margin-top: 14px !important; padding: 10px; border-radius: 10px; background: #e9f1ff; }
+.ve-barnabas-proposal { margin-top: 15px; border-top: 1px solid #cedcf0; padding-top: 13px; }
+.ve-barnabas-proposal h3 { margin: 0 0 10px; font-size: 16px; }
+.ve-barnabas-proposal dl { margin: 0; }
+.ve-barnabas-proposal dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #e3eaf5; }
+.ve-barnabas-proposal dt { text-transform: capitalize; color: #5c708c; }
+.ve-barnabas-proposal dd { margin: 0; max-width: 65%; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .ve-barnabas { right: 13px; bottom: 13px; } }

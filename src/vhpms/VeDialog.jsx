@@ -4,13 +4,15 @@ import { createPortal } from 'react-dom'
 export default function VeDialog({ title, description, open, onClose, children }) {
   const titleId = useId()
   const panelRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose }, [onClose])
   useEffect(() => {
     if (!open) return undefined
     const opener = document.activeElement
     const panel = panelRef.current
     panel?.querySelector('input,select,textarea,button')?.focus()
     function onKey(event) {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key === 'Escape') { event.preventDefault(); onCloseRef.current(); return }
       if (event.key !== 'Tab' || !panel) return
       const items = [...panel.querySelectorAll('button,input,select,textarea,[href]')].filter((item) => !item.disabled)
       if (!items.length) return
@@ -19,7 +21,7 @@ export default function VeDialog({ title, description, open, onClose, children }
     }
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); opener?.focus?.() }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   const dialog = <div className="vh-modal ve-dialog"><button type="button" className="vh-modal-backdrop" aria-label="Close dialog" onClick={onClose} /><section ref={panelRef} className="card vh-modal-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}><div className="card-head"><div><h2 id={titleId}>{title}</h2>{description && <p className="stat-desc">{description}</p>}</div></div><div className="card-body">{children}</div></section></div>
   return typeof document === 'undefined' ? dialog : createPortal(dialog, document.querySelector('.ve-pages') || document.querySelector('.vh-app') || document.body)

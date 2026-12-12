@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './theme.css'
 import './vhpms.css'
-import { signIn, readSession, saveSession, clearSession } from './auth.js'
+import { signIn, readSession, saveSession, clearSession, observeAuthSession } from './auth.js'
 import { parseDirectory, homeView, findAccount, withCurrentRole, canSee, scopedDepartment, entryDepartment, isViewOnly, accountList } from './directory.js'
 import { emptyState, parseState, STORAGE_KEY } from './model.js'
 import { freshScorecard, loadScorecard, buildOrganisation, recordPeriod, operatingDepartments, publicDepartmentName } from './score.js'
@@ -71,6 +71,15 @@ export default function Vhpms() {
   const smsGeneration = useRef(0)
   const smsKey = smsWatchKey(user)
   useEffect(() => { document.title = 'VPMS' }, [])
+  useEffect(() => {
+    if (!user?.token) return undefined
+    return observeAuthSession((token) => {
+      const stored = readSession(directory)
+      if (!stored || stored.username !== user.username || stored.token === token) return
+      saveSession(stored, token)
+      setUser((current) => current?.username === stored.username ? { ...current, token } : current)
+    })
+  }, [directory, user?.username, user?.token])
   useEffect(() => { if (user) { try { sessionStorage.setItem(LOCATION_KEY, JSON.stringify({ view, mode, businessId })) } catch { /* browser storage unavailable */ } } }, [user, view, mode, businessId])
 
   function persist(key, value, setter) {

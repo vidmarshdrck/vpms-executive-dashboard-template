@@ -1,7 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { signIn, emailFor, accountForSignIn, readSession, saveSession, clearSession } from './auth.js'
+import { signIn, emailFor, accountForSignIn, readSession, saveSession, clearSession, observeAuthSession } from './auth.js'
+
+test('VPMS receives refreshed Supabase access tokens', () => {
+  let notify
+  let unsubscribed = false
+  const tokens = []
+  const stop = observeAuthSession((token) => tokens.push(token), { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' }, () => ({ auth: { onAuthStateChange: (callback) => { notify = callback; return { data: { subscription: { unsubscribe: () => { unsubscribed = true } } } } } } }))
+  notify('TOKEN_REFRESHED', { access_token: 'fresh-token' })
+  notify('SIGNED_OUT', null)
+  assert.deepEqual(tokens, ['fresh-token'])
+  stop()
+  assert.equal(unsubscribed, true)
+})
 
 test('sign-in checks a remote service and never ships a password', async () => {
   const source = readFileSync(new URL('./auth.js', import.meta.url), 'utf8')

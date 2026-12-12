@@ -23,7 +23,8 @@ import { accountPerformance, ltvCacStatus, observedRevenueLtv, transactionAssoci
 import { AddCustomer, AddFamilyAccount, AddFundTransaction, CategoryBudgets, FundTransactionFields, PlannedPosts } from './VeActionForms.jsx'
 import { toLocalInput } from './veLocalTime.js'
 import VeDialog from './VeDialog.jsx'
-import { moveFamilyMember, saveProduct, updateCustomerDueDate, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
+import BarnabasAssistant from './BarnabasAssistant.jsx'
+import { moveFamilyMember, saveProduct, updateCustomerContact, updateCustomerDueDate, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
 import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, paymentAccounts, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
 import './veWorkspace.css'
 
@@ -545,6 +546,9 @@ function Customers({ model, token, onCreated, previewActions }) {
   const [dueCustomer, setDueCustomer] = useState(null)
   const [dueError, setDueError] = useState('')
   const [profileId, setProfileId] = useState('')
+  const [editingContact, setEditingContact] = useState(null)
+  const [contactError, setContactError] = useState('')
+  const [savingContact, setSavingContact] = useState(false)
   const message = accessMessage(model.access.customers, '', COPY.customersBlocked)
   const rows = filterCustomers(model.customers, { status, query })
   const profile = model.customers.find((row) => row.id === profileId)
@@ -581,8 +585,10 @@ function Customers({ model, token, onCreated, previewActions }) {
           <div><h3>Family accounts and slots</h3><DataTable rows={profileSeats.map(({ account, member }) => ({ id: `${account.id}-${member.slot}`, account, member }))} empty="No current slot" columns={[{ key: 'family', label: 'Family ID', cell: (row) => familyDisplayId(row.account.id) }, { key: 'product', label: 'Product', cell: (row) => row.account.plan }, { key: 'slot', label: 'Slot', cell: (row) => row.member.slot }, { key: 'owner', label: 'Account owner', cell: (row) => row.account.owner }, { key: 'due', label: 'Due date', cell: (row) => displayDate(row.member.dueDate || row.account.dueDate) }]} /></div>
           <div><h3>Engagements and payments</h3><p className="stat-desc">Monthly amounts share the original transaction ID and payment date. Due dates are estimated from the current renewal date for the latest payment; older due dates are unavailable.</p><DataTable rows={paymentRows} empty="No payments recorded." columns={[{ key: 'paid', label: 'Paid on', cell: (row) => paymentDate(row.paidDate) }, { key: 'product', label: 'Product', cell: (row) => row.product }, { key: 'period', label: 'For month', cell: (row) => paymentDate(`${row.period}-01`) }, { key: 'amount', label: 'Amount', cell: (row) => formatK(row.amount) }, { key: 'due', label: 'Estimated due', cell: (row) => row.dueDate ? paymentDate(row.dueDate) : '—' }, { key: 'timing', label: 'Timing', cell: (row) => row.timing }, { key: 'reference', label: 'Transaction ID', cell: (row) => row.reference }]} /></div>
           <WhatsAppLink row={profile} onSetup={(row) => { setProfileId(''); setContact(row) }} />
+          {token && <button type="button" className="btn btn-ghost" onClick={() => { setEditingContact(profile); setContactError(''); setProfileId('') }}>Edit customer details</button>}
         </div>}
       </VeDialog>
+      <VeDialog title={`Edit customer · ${editingContact?.id || ''}`} description="Update the customer's contact details in VE." open={Boolean(editingContact)} onClose={() => setEditingContact(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); if (savingContact) return; setSavingContact(true); setContactError(''); try { const values = Object.fromEntries(new FormData(event.currentTarget)); await updateCustomerContact(token, editingContact.id, values); await onCreated(); setEditingContact(null) } catch (cause) { setContactError(cause.message) } finally { setSavingContact(false) } }}><label>Name<input name="name" defaultValue={editingContact?.name || ''} required /></label><label>Nickname<input name="nickname" defaultValue={editingContact?.nickname || ''} /></label><label>Phone number<input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={editingContact?.phone || ''} placeholder="e.g. +260 97 123 4567" /></label><label>Email address<input name="email" type="email" autoComplete="email" defaultValue={editingContact?.email || ''} /></label><div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={() => setEditingContact(null)}>Cancel</button><button type="submit" className="btn btn-primary" disabled={savingContact}>{savingContact ? 'Saving…' : 'Save changes'}</button></div></form>{contactError && <p className="ve-form-error" role="alert">{contactError}</p>}</VeDialog>
       <VeDialog title={`Edit due date · ${dueCustomer?.name || ''}`} description="The date was calculated when the payment was matched. Change it here when the customer's renewal date changes." open={Boolean(dueCustomer)} onClose={() => setDueCustomer(null)}><form className="ve-action-form" onSubmit={async (event) => { event.preventDefault(); setDueError(''); const values = Object.fromEntries(new FormData(event.currentTarget)); try { if (previewActions) await previewActions.customerDueDate(dueCustomer.id, values.due_date); else await updateCustomerDueDate(token, dueCustomer.id, values.due_date); await onCreated(); setDueCustomer(null) } catch (cause) { setDueError(cause.message) } }}><label>Due date<input name="due_date" type="date" defaultValue={dueCustomer?.dueDate === 'Not dated' ? '' : dueCustomer?.dueDate || ''} /></label><div className="ve-action-submit"><button type="button" className="btn btn-ghost" onClick={() => setDueCustomer(null)}>Cancel</button><button type="submit" className="btn btn-primary">Save date</button></div></form>{dueError && <p className="ve-form-error" role="alert">{dueError}</p>}</VeDialog>
       {message ? <Message>{message}</Message> : (<>
         <section className="ve-summary ve-customer-summary" aria-label="Customer summary"><Tile label="Connected" value={connectedCount} /><Tile label="Disconnected" value={disconnectedCount} /><Tile label="Combo plans" value={comboCount} /><Tile label="Total LTV" value={formatK(model.customers.reduce((sum, row) => sum + row.totalSpent, 0))} /></section>
@@ -999,6 +1005,7 @@ function VePages({ view, token, onCreated, previewActions }) {
         <div>{heading(5)}<CategoryBudgets token={token} model={view} onCreated={onCreated} open={tab === 5 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Budget model={view} /></div>
         <div>{heading(6)}<PlannedPosts token={token} model={view} onCreated={onCreated} open={tab === 6 && addOpen} onClose={closeAdd} previewActions={previewActions} /><Marketing model={view} /></div>
       </SlideTabs>
+      <BarnabasAssistant token={token} model={view} onCreated={onCreated} />
       <PageFooter />
     </div>
   )
