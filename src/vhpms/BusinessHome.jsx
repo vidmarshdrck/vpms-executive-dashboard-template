@@ -2,6 +2,7 @@ import { activeBusinesses, entriesFor } from './books.js'
 import { PageFooter } from './Donut.jsx'
 import VeWorkspace from './VeWorkspace.jsx'
 import BusinessWorkspace from './BusinessWorkspace.jsx'
+import VaiDealsWorkspace from './VaiDealsWorkspace.jsx'
 
 export function BusinessList({ books, onOpen }) {
   const businesses = activeBusinesses(books)
@@ -21,10 +22,11 @@ export function BusinessList({ books, onOpen }) {
   )
 }
 
-export function BusinessHome({ books, businessId, onChange, token = '' }) {
+export function BusinessHome({ books, businessId, onChange, token = '', user = null }) {
   void onChange
   const business = books.businesses.find((item) => item.id === businessId)
   if (!business) return <BusinessList books={books} onOpen={() => {}} />
   if (business.id === 've') return <VeWorkspace business={business} token={token} />
+  if (business.id === 'vai') return <VaiDealsWorkspace key={token || 'signed-out'} business={business} token={token} user={user} />
   return <BusinessWorkspace key={business.id} business={business} token={token} />
 }
