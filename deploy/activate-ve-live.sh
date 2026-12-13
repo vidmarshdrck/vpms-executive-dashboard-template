@@ -2,17 +2,21 @@
 set -euo pipefail
 
 source_dir=/home/shadrickvidmar/Projects/vhpms-release-e0156ac
-release_dir=/var/www/vhpms/releases/a9cfa3c
+sha=$(git -C "$source_dir" rev-parse HEAD)
+release_dir="/var/www/vhpms/releases/$sha"
 site=/etc/nginx/sites-available/vidmar.tech
 unit=/etc/systemd/system/ve-assistant.service
 
 test "$(id -u)" -eq 0 || { echo 'Run with sudo on the VPS.' >&2; exit 1; }
 git -C "$source_dir" merge-base --is-ancestor a9cfa3c HEAD || { echo 'The live hotfix is missing from this checkout.' >&2; exit 1; }
+git -C "$source_dir" merge-base --is-ancestor 07a2926 HEAD || { echo 'The VAI Deals workspace is missing from this checkout.' >&2; exit 1; }
 test -s "$source_dir/dist/index.html"
 test -s "$source_dir/server/ve-assistant.js"
 
 install -d -m 755 "$release_dir"
 cp -a "$source_dir/dist/." "$release_dir/"
+previous=$(readlink -f /var/www/vhpms/current || true)
+printf '{"sha":"%s","previous":"%s"}\n' "$sha" "$previous" > "$release_dir/deployment.json"
 install -m 644 "$source_dir/deploy/ve-assistant.service" "$unit"
 cp -a "$site" "${site}.before-ve-assistant"
 
@@ -50,6 +54,6 @@ if ! nginx -t; then
     exit 1
 fi
 systemctl reload nginx
-ln -s "$release_dir" /var/www/vhpms/current.next
+ln -sfn "$release_dir" /var/www/vhpms/current.next
 mv -Tf /var/www/vhpms/current.next /var/www/vhpms/current
-echo "Activated VPMS release a9cfa3c."
+echo "Activated VPMS release $sha."
