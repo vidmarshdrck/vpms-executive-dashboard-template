@@ -1,8 +1,8 @@
-name: Publish VE GitHub preview
+name: Publish VE and VAI GitHub previews
 
 on:
   push:
-    branches: [codex/ve-dashboard-workflow]
+    branches: [codex/ve-dashboard-workflow, codex/vai-github-preview]
   workflow_dispatch:
 
 permissions:
@@ -40,6 +40,9 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable__ZmWg6d1_m5xyTsFzqChGw_iMstPkSn'
           VITE_VHPMS_ADMIN_EMAIL: 'vidmarsb18@gmail.com'
           VITE_VHPMS_USER_EMAILS: ${{ vars.VITE_VHPMS_USER_EMAILS }}
+      - run: node scripts/build-vai-preview.mjs
+        env:
+          VITE_BASE_PATH: /vpms-executive-dashboard-template/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

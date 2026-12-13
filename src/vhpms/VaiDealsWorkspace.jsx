@@ -68,7 +68,7 @@ function DealForm({ initial, links, onSave, onCancel, busy, error }) {
   </form>
 }
 
-export function DealsPage({ state, owner, token, refresh, view }) {
+export function DealsPage({ state, owner, token, refresh, view, saveDeal = saveVaiDeal }) {
   const period = useReportingPeriod(todayIso())
   const [quick, setQuick] = useState('all')
   const [selected, setSelected] = useState(null)
@@ -83,7 +83,7 @@ export function DealsPage({ state, owner, token, refresh, view }) {
   async function save(input) {
     setBusy(true); setError('')
     try {
-      await saveVaiDeal(token, input, { id: editing?.id || null, links: { clients: state.links.filter((row) => row.kind === 'client'), prospects: state.links.filter((row) => row.kind === 'prospect') } })
+      await saveDeal(token, input, { id: editing?.id || null, links: { clients: state.links.filter((row) => row.kind === 'client'), prospects: state.links.filter((row) => row.kind === 'prospect') } })
       await refresh(); setEditing(null); setSelected(null)
     } catch (cause) { setError(cause.message) } finally { setBusy(false) }
   }
@@ -100,7 +100,7 @@ export function DealsPage({ state, owner, token, refresh, view }) {
   </section>
 }
 
-function PricingPage({ state, owner, token, refresh }) {
+function PricingPage({ state, owner, token, refresh, savePricing = saveVaiPricing }) {
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -108,7 +108,7 @@ function PricingPage({ state, owner, token, refresh }) {
   const allowed = owner && state.canWrite && ['ok', 'empty'].includes(state.pricing.access)
   async function save(event) {
     event.preventDefault(); setBusy(true); setError('')
-    try { await saveVaiPricing(token, Object.fromEntries(new FormData(event.currentTarget))); await refresh(); setEditing(null) }
+    try { await savePricing(token, Object.fromEntries(new FormData(event.currentTarget))); await refresh(); setEditing(null) }
     catch (cause) { setError(cause.message) } finally { setBusy(false) }
   }
   return <section className="vai-deals"><header className="vai-heading"><div><h2>Pricing settings</h2><p>Proposed Zambia bands in ZMW. Quotes and contracts use each client’s agreed currency.</p></div></header>
@@ -117,22 +117,24 @@ function PricingPage({ state, owner, token, refresh }) {
   </section>
 }
 
-export default function VaiDealsWorkspace({ business, token = '', user }) {
+export default function VaiDealsWorkspace({ business, token = '', user, previewState = null, previewActions = null }) {
   const [state, setState] = useState(null)
   const [brandPreview, setBrandPreview] = useState(false)
   const [failure, setFailure] = useState('')
   const owner = user?.username === OWNER_USERNAME
   const refresh = useCallback(async () => {
+    if (previewActions) return previewActions.refresh?.()
     const next = await loadVaiDeals(token)
     setState(next); setFailure('')
-  }, [token])
+  }, [token, previewActions])
   useEffect(() => {
+    if (previewState) return undefined
     let cancelled = false
     loadVaiDeals(token).then((next) => { if (!cancelled) { setState(next); setFailure('') } }).catch(() => { if (!cancelled) setFailure('Deal records could not be loaded.') })
     return () => { cancelled = true }
-  }, [token])
-  const data = state || EMPTY
-  const message = failure || (state ? '' : 'Loading deal permissions.')
-  const page = (view) => message ? <p className="vai-denied" role="status">{message}</p> : <DealsPage state={data} owner={owner} token={token} refresh={refresh} view={view} />
-  return <><div className="wrap vai-brand-preview"><span>{brandPreview ? 'Vidma Technologies · internal preview' : business.name}</span>{owner && <button type="button" className="btn btn-ghost" onClick={() => setBrandPreview((value) => !value)}>{brandPreview ? 'Show current name' : 'Preview Vidma Tech name'}</button>}{brandPreview && <small>Vidma AI is the assistant showcase for what this business can build.</small>}</div><BusinessWorkspace business={business} token={token} extraTabs={['Deals', 'Delivery', 'Pricing settings']} extraPages={[<div key="deals">{page('deals')}</div>, <div key="delivery">{page('delivery')}</div>, <div key="pricing">{message ? <p className="vai-denied" role="status">{message}</p> : <PricingPage state={data} owner={owner} token={token} refresh={refresh} />}</div>]} /></>
+  }, [token, previewState])
+  const data = previewState || state || EMPTY
+  const message = previewState ? '' : failure || (state ? '' : 'Loading deal permissions.')
+  const page = (view) => message ? <p className="vai-denied" role="status">{message}</p> : <DealsPage state={data} owner={owner} token={token} refresh={refresh} view={view} saveDeal={previewActions?.saveDeal} />
+  return <><div className="wrap vai-brand-preview"><span>{brandPreview ? 'Vidma Technologies · internal preview' : business.name}</span>{owner && <button type="button" className="btn btn-ghost" onClick={() => setBrandPreview((value) => !value)}>{brandPreview ? 'Show current name' : 'Preview Vidma Tech name'}</button>}{brandPreview && <small>Vidma AI is the assistant showcase for what this business can build.</small>}</div><BusinessWorkspace business={business} token={token} model={previewActions?.businessModel} extraTabs={['Deals', 'Delivery', 'Pricing settings']} extraPages={[<div key="deals">{page('deals')}</div>, <div key="delivery">{page('delivery')}</div>, <div key="pricing">{message ? <p className="vai-denied" role="status">{message}</p> : <PricingPage state={data} owner={owner} token={token} refresh={refresh} savePricing={previewActions?.savePricing} />}</div>]} /></>
 }

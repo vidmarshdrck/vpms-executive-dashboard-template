@@ -1,0 +1,13 @@
+{
+  "deals": [
+    {"id":"10000000-0000-4000-8000-000000000001","client_id":"20000000-0000-4000-8000-000000000001","client_name":"Sample Copper Cooperative","deal_status":"Closed won","delivery_status":"Building","vpms_tier":"Growth","quoted_amount":72000,"closed_amount":68000,"currency":"ZMW","deposit_received":12000,"close_date":"2026-12-04","target_go_live":"2027-02-01","next_step":"Review first build","country":"Zambia","notes":"Fictional preview record.","created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-04T10:00:00Z"},
+    {"id":"10000000-0000-4000-8000-000000000002","client_id":"20000000-0000-4000-8000-000000000002","client_name":"Sample Clinic Network","deal_status":"Closed won","delivery_status":"Delivered","vpms_tier":"Core","quoted_amount":9500,"closed_amount":9000,"currency":"USD","deposit_received":3600,"close_date":"2026-11-06","delivered_on":"2026-12-08","target_go_live":"2026-12-08","next_step":"Schedule follow-up","country":"Zambia","notes":"Fictional preview record.","created_at":"2026-11-01T09:00:00Z","updated_at":"2026-12-08T10:00:00Z"},
+    {"id":"10000000-0000-4000-8000-000000000003","prospect_id":"30000000-0000-4000-8000-000000000001","client_name":"Sample Farm Prospect","deal_status":"Qualified","delivery_status":"Not started","closed_amount":null,"currency":null,"next_step":"Confirm scope","country":"Zambia","notes":"Fictional prospect, not a client.","created_at":"2026-12-10T09:00:00Z","updated_at":"2026-12-10T09:00:00Z"}
+  ],
+  "pricing": [],
+  "links": [
+    {"id":"20000000-0000-4000-8000-000000000001","kind":"client","name":"Sample Copper Cooperative"},
+    {"id":"20000000-0000-4000-8000-000000000002","kind":"client","name":"Sample Clinic Network"},
+    {"id":"30000000-0000-4000-8000-000000000001","kind":"prospect","name":"Sample Farm Prospect"}
+  ]
+}
