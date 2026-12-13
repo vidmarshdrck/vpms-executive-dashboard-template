@@ -8,18 +8,21 @@ test('VAI deal RLS allows only an explicitly permitted owner and validates links
   try {
     await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated;
       CREATE SCHEMA auth; CREATE SCHEMA vai;
-      CREATE TABLE auth.users(id uuid PRIMARY KEY);
+      CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, email_confirmed_at timestamptz);
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       GRANT USAGE ON SCHEMA auth TO authenticated; GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
       CREATE TABLE vai.clients(id uuid PRIMARY KEY, business_name text);
       CREATE TABLE vai.prospects(id uuid PRIMARY KEY, business_name text);
-      INSERT INTO auth.users VALUES ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
+      INSERT INTO auth.users VALUES ('00000000-0000-0000-0000-000000000001','owner@example.test',now()),('00000000-0000-0000-0000-000000000002','staff@example.test',null);
       INSERT INTO vai.clients VALUES ('00000000-0000-0000-0000-000000000011','Example client');
       INSERT INTO vai.prospects VALUES ('00000000-0000-0000-0000-000000000012','Example prospect');`)
     const migration = await readFile(new URL('./20261212_vai_deals.sql', import.meta.url), 'utf8')
     await db.exec(migration)
     await db.exec(migration)
-    await db.exec(`INSERT INTO public.vhpms_vai_deal_permissions VALUES ('00000000-0000-0000-0000-000000000001',true,true)`)
+    const ownerGrant = await readFile(new URL('./20261213_vai_deals_owner_grant.sql', import.meta.url), 'utf8')
+    await db.exec(ownerGrant.replace("'REPLACE_WITH_VERIFIED_OWNER_EMAIL'", "'owner@example.test'"))
+    assert.equal((await db.query("SELECT count(*)::integer AS n FROM public.vhpms_vai_deal_permissions")).rows[0].n, 1)
+    assert.equal((await db.query("SELECT has_table_privilege('authenticated','public.vhpms_vai_deals','DELETE') AS allowed")).rows[0].allowed, false)
     await db.exec(`SET ROLE anon`)
     await assert.rejects(db.query('SELECT * FROM public.vhpms_vai_deals'), /permission denied/)
     await db.exec(`RESET ROLE; SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false)`)

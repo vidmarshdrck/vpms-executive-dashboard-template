@@ -1,5 +1,8 @@
 -- Review and apply manually. This migration does not create client or prospect rows.
 -- The table is dedicated to the existing VAI business, not Vidmar Transport.
+-- Run this file first in the Supabase SQL Editor. Then run the separate owner grant.
+
+BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.vhpms_vai_deal_permissions (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -135,7 +138,9 @@ USING (business_id = '33fdf7a5-cfae-4b2a-9b8c-22e4c5c44e25'::uuid AND EXISTS
 WITH CHECK (business_id = '33fdf7a5-cfae-4b2a-9b8c-22e4c5c44e25'::uuid AND EXISTS
   (SELECT 1 FROM public.vhpms_vai_deal_permissions p WHERE p.user_id = (select auth.uid()) AND p.can_write));
 
-REVOKE ALL ON public.vhpms_vai_deal_permissions, public.vhpms_vai_deals, public.vhpms_vai_pricing_settings FROM anon, PUBLIC;
+-- Supabase projects can grant authenticated broad privileges on new public tables
+-- by default. Remove those grants before allowing only the operations below.
+REVOKE ALL ON public.vhpms_vai_deal_permissions, public.vhpms_vai_deals, public.vhpms_vai_pricing_settings FROM anon, authenticated, PUBLIC;
 GRANT SELECT ON public.vhpms_vai_deal_permissions TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.vhpms_vai_deals, public.vhpms_vai_pricing_settings TO authenticated;
 REVOKE ALL ON FUNCTION vhpms_private.vhpms_vai_check_deal_link() FROM PUBLIC, anon, authenticated;
@@ -143,3 +148,5 @@ REVOKE ALL ON FUNCTION vhpms_private.vhpms_vai_deal_links() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION vhpms_private.vhpms_vai_deal_links() TO authenticated;
 REVOKE ALL ON FUNCTION public.vhpms_vai_deal_links() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.vhpms_vai_deal_links() TO authenticated;
+
+COMMIT;

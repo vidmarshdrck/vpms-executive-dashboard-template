@@ -6,13 +6,9 @@ The Google Sheet remains the manual tracker. This branch does not import it, syn
 
 ## Reviewable schema setup
 
-Review [20261212_vai_deals.sql](../sql/20261212_vai_deals.sql) before applying it in a nonproduction Supabase project. The migration adds two VAI-only data tables, one explicit permission table, and functions that validate existing VAI links and list them for authorized users. It does not alter existing VAI or VE records. Row level policies require a permission row for reads and `can_write` for edits. The link listing function checks permission on the server. Grant the owner’s **verified auth user UUID** manually in the target environment, after checking the account identity:
+Follow the [Supabase SQL Editor setup guide](VAI_SUPABASE_SETUP.md) for the run order, verified owner grant, and post-run checks.
 
-```sql
-INSERT INTO public.vhpms_vai_deal_permissions (user_id, can_read, can_write)
-VALUES ('<verified-owner-auth-user-uuid>', true, true)
-ON CONFLICT (user_id) DO UPDATE SET can_read = true, can_write = true;
-```
+Review [20261212_vai_deals.sql](../sql/20261212_vai_deals.sql) before applying it in Supabase. The migration adds two VAI-only data tables, one explicit permission table, and functions that validate existing VAI links and list them for authorized users. It does not alter existing VAI or VE records. Row level policies require a permission row for reads and `can_write` for edits. The link listing function checks permission on the server. After confirming the owner's verified auth identity, run the separate [owner grant](../sql/20261213_vai_deals_owner_grant.sql).
 
 Do not grant organizational users a permission row unless they are approved for deals. The interface only shows Add and Edit for the VPMS owner username and a server `can_write` permission; the database enforces the permission independently of the interface. A missing permission or failed read displays an access message, not zero revenue. The migration has not been applied to production by this branch.
 
