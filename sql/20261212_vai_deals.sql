@@ -58,9 +58,14 @@ CREATE TABLE IF NOT EXISTS public.vhpms_vai_pricing_settings (
   PRIMARY KEY (business_id, tier)
 );
 
-CREATE OR REPLACE FUNCTION public.vhpms_vai_check_deal_link() RETURNS trigger
+CREATE SCHEMA IF NOT EXISTS vhpms_private;
+REVOKE ALL ON SCHEMA vhpms_private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA vhpms_private TO authenticated;
+
+CREATE OR REPLACE FUNCTION vhpms_private.vhpms_vai_check_deal_link() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, vai, pg_temp AS $$
 BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Sign in required for VAI deals'; END IF;
   IF NEW.client_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM vai.clients WHERE id::text = NEW.client_id) THEN
     RAISE EXCEPTION 'Unknown VAI client';
   END IF;
@@ -73,9 +78,9 @@ END $$;
 
 DROP TRIGGER IF EXISTS vhpms_vai_check_deal_link ON public.vhpms_vai_deals;
 CREATE TRIGGER vhpms_vai_check_deal_link BEFORE INSERT OR UPDATE ON public.vhpms_vai_deals
-FOR EACH ROW EXECUTE FUNCTION public.vhpms_vai_check_deal_link();
+FOR EACH ROW EXECUTE FUNCTION vhpms_private.vhpms_vai_check_deal_link();
 
-CREATE OR REPLACE FUNCTION public.vhpms_vai_deal_links()
+CREATE OR REPLACE FUNCTION vhpms_private.vhpms_vai_deal_links()
 RETURNS TABLE(kind text, id text, name text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, vai, pg_temp AS $$
 BEGIN
@@ -85,6 +90,12 @@ BEGIN
   RETURN QUERY SELECT 'client'::text, c.id::text, c.business_name::text FROM vai.clients c
     UNION ALL SELECT 'prospect'::text, p.id::text, p.business_name::text FROM vai.prospects p;
 END $$;
+
+CREATE OR REPLACE FUNCTION public.vhpms_vai_deal_links()
+RETURNS TABLE(kind text, id text, name text)
+LANGUAGE sql SECURITY INVOKER SET search_path = public, pg_temp AS $$
+  SELECT * FROM vhpms_private.vhpms_vai_deal_links()
+$$;
 
 ALTER TABLE public.vhpms_vai_deal_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vhpms_vai_deals ENABLE ROW LEVEL SECURITY;
@@ -127,6 +138,8 @@ WITH CHECK (business_id = '33fdf7a5-cfae-4b2a-9b8c-22e4c5c44e25'::uuid AND EXIST
 REVOKE ALL ON public.vhpms_vai_deal_permissions, public.vhpms_vai_deals, public.vhpms_vai_pricing_settings FROM anon, PUBLIC;
 GRANT SELECT ON public.vhpms_vai_deal_permissions TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.vhpms_vai_deals, public.vhpms_vai_pricing_settings TO authenticated;
-REVOKE ALL ON FUNCTION public.vhpms_vai_check_deal_link() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION vhpms_private.vhpms_vai_check_deal_link() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION vhpms_private.vhpms_vai_deal_links() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION vhpms_private.vhpms_vai_deal_links() TO authenticated;
 REVOKE ALL ON FUNCTION public.vhpms_vai_deal_links() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.vhpms_vai_deal_links() TO authenticated;
