@@ -1,0 +1,45 @@
+.vh-app .vai-brand-preview { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 12px; color: var(--text-muted); font-size: 12px; }
+.vh-app .vai-brand-preview small { flex-basis: 100%; }
+.vh-app .vai-deals { padding: 16px 0 24px; }
+.vh-app .vai-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.vh-app .vai-heading h2 { margin: 0 0 4px; color: var(--text-primary); font-size: 22px; }
+.vh-app .vai-heading p { margin: 0; color: var(--text-muted); font-size: 13px; }
+.vh-app .vai-quick { display: flex; gap: 0; width: fit-content; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; }
+.vh-app .vai-quick button { flex: none; border: 0; border-right: 1px solid var(--border); background: white; padding: 9px 12px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.vh-app .vai-quick button:last-child { border-right: 0; }
+.vh-app .vai-quick button[aria-pressed="true"] { background: #1454c0; color: white; }
+.vh-app .vai-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.vh-app .vai-summary span { padding: 8px 12px; border-radius: 8px; background: #eef4ff; color: #1454c0; font-size: 13px; font-weight: 650; }
+.vh-app .vai-table { border: 1px solid var(--border); border-radius: 12px; background: white; }
+.vh-app .vai-table td, .vh-app .vai-table th { white-space: nowrap; }
+.vh-app .vai-status { text-transform: none; letter-spacing: 0; border-radius: 6px; }
+.vh-app .vai-mobile-cards { display: none; }
+.vh-app .vai-denied { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: white; color: var(--text-secondary); }
+.vh-app .vai-details dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+.vh-app .vai-details dl div { min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 8px; }
+.vh-app .vai-details dt { color: var(--text-muted); font-size: 11px; }
+.vh-app .vai-details dd { margin: 4px 0 0; color: var(--text-primary); font-size: 13px; overflow-wrap: anywhere; }
+.vh-app .vai-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vh-app .vai-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 650; color: var(--text-secondary); min-width: 0; }
+.vh-app .vai-form input, .vh-app .vai-form select, .vh-app .vai-form textarea { width: 100%; box-sizing: border-box; min-height: 38px; border: 1px solid var(--border); border-radius: 7px; background: white; color: var(--text-primary); padding: 7px 9px; font: inherit; }
+.vh-app .vai-form textarea { resize: vertical; }
+.vh-app .vai-form fieldset, .vh-app .vai-form-actions, .vh-app .vai-error, .vh-app .vai-form label:has(textarea) { grid-column: 1 / -1; }
+.vh-app .vai-form fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.vh-app .vai-form legend { color: var(--text-secondary); font-size: 12px; font-weight: 650; }
+.vh-app .vai-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vh-app .vai-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.vh-app .vai-error { color: #b91c1c; margin: 0; }
+.vh-app .vai-discovery { grid-column: 1 / -1; padding: 10px; border-radius: 8px; background: #eef4ff; color: #1454c0; margin: 0; font-size: 13px; }
+.vh-app .vai-pricing-note { color: var(--text-muted); font-size: 13px; line-height: 1.5; max-width: 800px; }
+@media (max-width: 700px) {
+  .vh-app .vai-heading { align-items: center; }
+  .vh-app .vai-table { display: none; }
+  .vh-app .vai-mobile-cards { display: grid; gap: 9px; }
+  .vh-app .vai-mobile-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; padding: 13px; border: 1px solid var(--border); border-radius: 10px; background: white; text-align: left; color: var(--text-primary); cursor: pointer; }
+  .vh-app .vai-mobile-card div { display: flex; flex-wrap: wrap; gap: 5px; }
+  .vh-app .vai-mobile-card small { color: var(--text-muted); }
+  .vh-app .vai-form { grid-template-columns: 1fr; }
+  .vh-app .vai-form-grid { grid-template-columns: 1fr; }
+  .vh-app .vai-form fieldset, .vh-app .vai-form-actions, .vh-app .vai-error, .vh-app .vai-form label:has(textarea) { grid-column: auto; }
+  .vh-app .vai-details dl { grid-template-columns: 1fr; }
+}
