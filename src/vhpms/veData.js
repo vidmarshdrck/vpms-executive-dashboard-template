@@ -152,15 +152,24 @@ function mapCustomer(row) {
   }
 }
 
-export function whatsappNumber(phone) {
-  const compact = String(phone || '').replace(/[^\d+]/g, '')
+// Zambian mobile numbers are stored in full, as 260 and nine digits.
+// A number typed as 0977…, 977… or +260 977… becomes 260977…; other
+// international numbers keep their digits; anything else is left as typed.
+export function fullPhoneNumber(phone) {
+  const typed = String(phone ?? '').trim()
+  const compact = typed.replace(/[^\d+]/g, '')
   if (!compact) return ''
-  const digits = compact.startsWith('+')
-    ? compact.slice(1).replace(/\D/g, '')
-    : compact.startsWith('0')
-      ? `260${compact.slice(1).replace(/\D/g, '')}`
-      : compact.replace(/\D/g, '')
-  return digits.length >= 8 ? digits : ''
+  const digits = compact.replace(/\D/g, '')
+  if (compact.startsWith('+')) return digits
+  if (/^260\d{9}$/.test(digits)) return digits
+  if (/^0\d{9}$/.test(digits)) return `260${digits.slice(1)}`
+  if (/^[579]\d{8}$/.test(digits)) return `260${digits}`
+  return digits.length >= 8 ? digits : typed
+}
+
+export function whatsappNumber(phone) {
+  const number = fullPhoneNumber(phone)
+  return /^\d{8,15}$/.test(number) ? number : ''
 }
 
 export function whatsappHref(customer) {
@@ -187,7 +196,9 @@ export function filterCustomers(rows, { status = 'All', query = '' } = {}) {
   return rows.filter((row) => {
     if (status && status !== 'All' && row.status !== status) return false
     if (!terms.length) return true
-    const haystack = [row.name, row.nickname, row.phone, row.products, row.id].join(' ').toLowerCase()
+    const full = fullPhoneNumber(row.phone)
+    const local = /^260\d{9}$/.test(full) ? `0${full.slice(3)}` : ''
+    const haystack = [row.name, row.nickname, row.phone, full, local, row.products, row.id].join(' ').toLowerCase()
     return terms.some((term) => haystack.includes(term))
   })
 }

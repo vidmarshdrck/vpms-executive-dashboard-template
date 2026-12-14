@@ -20,7 +20,24 @@ test('customer create and contact edit preserve every phone digit in Supabase wr
     const phone = '+260 97 123 4567'
     await addCustomer('owner-token', { name: 'Full Number', phone }, env)
     await updateCustomerContact('owner-token', 'V002', { name: 'Full Number', phone, email: 'customer@example.com' }, env)
-    assert.deepEqual(writes.map(({ method, row }) => [method, row.cid, row.phone]), [['POST', 'V002', phone], ['PATCH', undefined, phone]])
+    assert.deepEqual(writes.map(({ method, row }) => [method, row.cid, row.phone]), [['POST', 'V002', '260971234567'], ['PATCH', undefined, '260971234567']])
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('customer saves store Zambian numbers in full with 260', async () => {
+  const originalFetch = globalThis.fetch
+  const phones = []
+  globalThis.fetch = async (_url, init) => {
+    const row = JSON.parse(init.body)
+    phones.push(row.phone)
+    return new Response(JSON.stringify(row), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const env = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' }
+    for (const phone of ['977123456', '0977123456', '260977123456', '+260 977 123 456']) {
+      await updateCustomerContact('owner-token', 'V002', { name: 'Full Number', phone }, env)
+    }
+    assert.deepEqual(phones, Array(4).fill('260977123456'))
   } finally { globalThis.fetch = originalFetch }
 })
 

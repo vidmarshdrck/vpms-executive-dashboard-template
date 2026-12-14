@@ -1,4 +1,4 @@
-import { createVeClient } from './veData.js'
+import { createVeClient, fullPhoneNumber } from './veData.js'
 import { findOwnerByNameOrEmail } from './veOwnerMatch.js'
 import { matchCustomerPayment, matchPlanExpense } from './veCustomerPayments.js'
 import { nextCustomerId } from './veCustomerIds.js'
@@ -242,7 +242,7 @@ function customerContactFields(input) {
   return {
     name: required(input.name, 'Name'),
     nickname: String(input.nickname || '').trim() || null,
-    phone: String(input.phone || '').trim() || null,
+    phone: fullPhoneNumber(input.phone) || null,
     email: String(input.email || '').trim() || null,
   }
 }
@@ -297,7 +297,7 @@ export function updateCustomerProducts(token, id, products, env) {
 export function updateCustomerWhatsApp(token, id, link, phone, env) {
   const url = new URL(required(link, 'WhatsApp link'))
   if (!['wa.me', 'wa.link', 'api.whatsapp.com', 'chat.whatsapp.com'].includes(url.hostname)) throw new Error('Enter a WhatsApp link.')
-  return updateOne(token, 'customers', 'cid', id, { whatsapp_link: url.href, phone: String(phone || '').trim() || null }, env)
+  return updateOne(token, 'customers', 'cid', id, { whatsapp_link: url.href, phone: fullPhoneNumber(phone) || null }, env)
 }
 
 export function updateFamilyWhatsApp(token, id, link, phone, env) {
