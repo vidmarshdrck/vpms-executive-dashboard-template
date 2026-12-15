@@ -25,7 +25,7 @@ import { toLocalInput } from './veLocalTime.js'
 import VeDialog from './VeDialog.jsx'
 import BarnabasAssistant from './BarnabasAssistant.jsx'
 import { moveFamilyMember, saveProduct, updateCustomerContact, updateCustomerDueDate, updateCustomerProducts, updateCustomerStatus, updateCustomerWhatsApp, updateFamilyPaid, updateFamilyActivity, updateFamilyAccount, updateFamilyWhatsApp, updateProductActive, updateFundTransaction, updateSourceTransaction } from './veOperations.js'
-import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, paymentAccounts, subscriptionsThisWeek, todayIso, whatsappHref } from './veData.js'
+import { COPY, activeCustomerCount, buildWorkspace, createVeClient, customerResultMessage, customersDue, emptySources, fetchVeWorkspace, filterCustomers, formatK, fundMovements, fundsGrouped, fundsInPeriod, paymentAccounts, subscriptionsThisWeek, todayIso, whatsappHref, displayPhone } from './veData.js'
 import './veWorkspace.css'
 
 function Panel({ title, children, note, action }) {
@@ -574,7 +574,7 @@ function Customers({ model, token, onCreated, previewActions }) {
           <dl className="ve-profile-details">
             <div><dt>Customer ID</dt><dd>{profile.id}</dd></div>
             <div><dt>Status</dt><dd><StatusMark value={profile.status} /></dd></div>
-            <div><dt>Phone</dt><dd>{profile.phone || 'Not recorded'}</dd></div>
+            <div><dt>Phone</dt><dd>{displayPhone(profile.phone) || 'Not recorded'}</dd></div>
             <div><dt>Email</dt><dd>{profile.email || 'Not recorded'}</dd></div>
             <div><dt>Products</dt><dd>{profile.products}</dd></div>
             <div><dt>Due date</dt><dd>{displayDate(profile.dueDate)}</dd></div>
@@ -606,7 +606,7 @@ function Customers({ model, token, onCreated, previewActions }) {
               rowClass={(row) => transitioning?.id === row.id ? 've-customer-transitioning' : ''}
               columns={[
                 { key: 'cid', label: <ColumnLabel icon="hash">CID</ColumnLabel>, cell: (row) => <Highlight text={row.id} query={query} /> },
-                { key: 'name', label: <ColumnLabel icon="user">Name</ColumnLabel>, cell: (row) => <button type="button" className="ve-cell-edit ve-customer-name" aria-haspopup="dialog" onClick={() => setProfileId(row.id)}><Highlight text={row.name} query={query} />{row.nickname && <small className="ve-nickname"><Highlight text={row.nickname} query={query} /></small>}{row.phone && <small className="ve-nickname"><Highlight text={row.phone} query={query} /></small>}</button> },
+                { key: 'name', label: <ColumnLabel icon="user">Name</ColumnLabel>, cell: (row) => <button type="button" className="ve-cell-edit ve-customer-name" aria-haspopup="dialog" onClick={() => setProfileId(row.id)}><Highlight text={row.name} query={query} />{row.nickname && <small className="ve-nickname"><Highlight text={row.nickname} query={query} /></small>}{row.phone && <small className="ve-nickname"><Highlight text={displayPhone(row.phone)} query={query} /></small>}</button> },
                 { key: 'due', label: <ColumnLabel icon="calendar">Due date</ColumnLabel>, cell: (row) => token ? <button type="button" className="ve-cell-edit" onClick={() => { setDueError(''); setDueCustomer(row) }} aria-label={`Edit due date for ${row.name}`}>{displayDate(row.dueDate)}</button> : displayDate(row.dueDate) },
                 { key: 'products', label: <ColumnLabel icon="package">Products</ColumnLabel>, cell: (row) => <button type="button" className="ve-product-button" title="Edit products" onClick={() => openProducts(row)}>{String(row.products).split(',').map((product) => <span key={product} className={`ve-product-pill ve-product-${product.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}><Highlight text={product.trim()} query={query} /></span>)}</button> },
                 { key: 'status', label: <ColumnLabel icon="activity">Status</ColumnLabel>, cell: customerStatus },
@@ -624,6 +624,7 @@ function Customers({ model, token, onCreated, previewActions }) {
                     <div><small className="ve-nickname">CID {row.id}</small><button type="button" className="ve-cell-edit ve-customer-name" aria-haspopup="dialog" onClick={() => setProfileId(row.id)}>{row.name}</button></div>
                     {customerStatus(row)}
                   </div>
+                  {token ? <button type="button" className="ve-cell-edit record-meta" onClick={() => { setContactError(''); setEditingContact(row) }}>{row.phone ? `Phone · ${displayPhone(row.phone)}` : 'Add phone number'}</button> : row.phone && <p className="record-meta">Phone · {displayPhone(row.phone)}</p>}
                   <button type="button" className="ve-cell-edit record-meta" onClick={() => openProducts(row)}>{row.products} · Edit products</button>
                   <button type="button" className="ve-cell-edit record-meta" onClick={() => { setDueError(''); setDueCustomer(row) }}>Due date · {displayDate(row.dueDate)}</button>
                   <p className="record-meta">{familyFor(row)}</p>

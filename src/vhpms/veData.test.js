@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { glanceFromVe } from './businessSources.js'
 import {
   AGENT_COLUMNS, BANK_ACCOUNT_COLUMNS, BANK_TXN_COLUMNS, CUSTOMER_COLUMNS, EXPENSE_COLUMNS, FAMILY_COLUMNS, MARKETING_COLUMNS, ORDER_COLUMNS, PRODUCT_COLUMNS, SPEND_COLUMNS,
-  COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, ownerLifetimeValues, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber,
+  COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, ownerLifetimeValues, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber, displayPhone,
 } from './veData.js'
 
 const TODAY = '2026-11-08'
@@ -230,6 +230,9 @@ test('customer search and WhatsApp links use the stored phone', () => {
   assert.equal(whatsappNumber('260977000111'), '260977000111')
   assert.equal(whatsappNumber('+44 7700 900123'), '447700900123')
   assert.equal(whatsappNumber('12345'), '')
+  assert.equal(displayPhone('977000111'), '+260 977 000 111')
+  assert.equal(displayPhone('260977000111'), '+260 977 000 111')
+  assert.equal(displayPhone(''), '')
   assert.deepEqual(filterCustomers([{ id: 'V9', name: 'Full', phone: '260977000333', products: '', status: 'CONNECTED' }], { query: '0977000333' }).map((row) => row.id), ['V9'])
   const href = whatsappHref(rows[0])
   assert.match(href, /^https:\/\/wa\.me\/260977000111\?text=/)

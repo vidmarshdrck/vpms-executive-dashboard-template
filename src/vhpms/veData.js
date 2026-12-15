@@ -167,6 +167,13 @@ export function fullPhoneNumber(phone) {
   return digits.length >= 8 ? digits : typed
 }
 
+// Shows a saved number the way it is dialled, e.g. +260 977 123 456.
+export function displayPhone(phone) {
+  const number = fullPhoneNumber(phone)
+  if (/^260\d{9}$/.test(number)) return `+260 ${number.slice(3, 6)} ${number.slice(6, 9)} ${number.slice(9)}`
+  return /^\d{8,15}$/.test(number) ? `+${number}` : number
+}
+
 export function whatsappNumber(phone) {
   const number = fullPhoneNumber(phone)
   return /^\d{8,15}$/.test(number) ? number : ''
@@ -198,7 +205,7 @@ export function filterCustomers(rows, { status = 'All', query = '' } = {}) {
     if (!terms.length) return true
     const full = fullPhoneNumber(row.phone)
     const local = /^260\d{9}$/.test(full) ? `0${full.slice(3)}` : ''
-    const haystack = [row.name, row.nickname, row.phone, full, local, row.products, row.id].join(' ').toLowerCase()
+    const haystack = [row.name, row.nickname, row.phone, full, local, displayPhone(row.phone), row.products, row.id].join(' ').toLowerCase()
     return terms.some((term) => haystack.includes(term))
   })
 }
