@@ -3,6 +3,7 @@ import { STATUSES, PRIORITIES, statusCounts, addActivity, setActivityStatus, add
 import SlideTabs from './SlideTabs.jsx'
 import { readTabIndex, saveTabIndex } from './tabLocation.js'
 import { PageFooter } from './Donut.jsx'
+import DailyTodoCard from './DailyTodoCard.jsx'
 
 function statusChip(status) {
   if (status === 'Done') return 'green'
@@ -15,7 +16,7 @@ function Counts({ items }) {
   return <div className="grid-4" style={{ marginBottom: 16 }}>{statusCounts(items).map(([status, count]) => <section className="card" key={status}><div className="card-body"><div className="stat-num" style={{ fontSize: 28 }}>{count}</div><div className="stat-desc">{status}</div></div></section>)}</div>
 }
 
-export default function ActivitiesBoard({ state, onChange, composing = false }) {
+export default function ActivitiesBoard({ state, onChange, composing = false, token = '' }) {
   const [message, setMessage] = useState('')
   const [tab, setTab] = useState(() => readTabIndex('vhpms-activities-tab', 3))
   const [localOpen, setLocalOpen] = useState(composing)
@@ -32,6 +33,7 @@ export default function ActivitiesBoard({ state, onChange, composing = false }) 
       {message && <p className="vh-status" role="status">{message}</p>}
       <SlideTabs label="Activities sections" tabs={['Activities', 'Initiatives', 'Task Force']} index={tab} onIndex={(next) => { saveTabIndex('vhpms-activities-tab', next); setTab(next) }} action={<button type="button" className="btn btn-primary" onClick={() => { saveTabIndex('vhpms-activities-tab', 0); setTab(0); setLocalOpen(true) }}>Add task</button>}>
         <div>
+          <DailyTodoCard token={token} />
           <Counts items={state.tasks} />
           <section className="card" id="new-activity" ref={formRef} hidden={!open} style={{ marginBottom: 16 }}><div className="card-head"><h2>New activity</h2></div><div className="card-body">
             <form className="vh-form" onSubmit={(event) => { event.preventDefault(); const fields = Object.fromEntries(new FormData(event.currentTarget)); if (!run((current) => addActivity(current, fields))) return; event.currentTarget.reset(); setLocalOpen(false) }}>
