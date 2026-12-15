@@ -196,7 +196,7 @@ export default function Vhpms() {
       {displayView === 'admin-businesses' && <AdminBusinesses books={books} onChange={(next) => persist(BOOKS_KEY, next, setBooks)} />}
       {displayView === 'business-list' && <BusinessList books={books} onOpen={(id) => { setBusinessId(id); setView('business') }} />}
       {displayView === 'business' && <BusinessHome books={books} businessId={businessId} token={sessionUser.token || ''} onChange={(next) => persist(BOOKS_KEY, next, setBooks)} />}
-      {displayView === 'activities' && <ActivitiesBoard state={activities} onChange={(next) => persist(ACTIVITY_KEY, next, setActivities)} />}
+      {displayView === 'activities' && <ActivitiesBoard state={activities} token={sessionUser.token || ''} onChange={(next) => persist(ACTIVITY_KEY, next, setActivities)} />}
       {displayView === 'profile' && <ProfilePage user={sessionUser} onLogout={logout} />}
       {displayView === 'inbox' && <InboxView rows={smsRows} books={books} onLabel={labelSms} onOpenSms={(id) => { setSmsFocus(id); open('sms') }} />}
       {displayView === 'sms' && <SmsDashboard user={sessionUser} books={books} rows={smsRows} loadError={!smsRemote.ok} labels={labels} focusId={smsFocus} onLabelled={rememberLabel} />}
