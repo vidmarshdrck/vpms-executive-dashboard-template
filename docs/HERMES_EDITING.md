@@ -147,6 +147,8 @@ Before deploying this preview branch, apply these staged VE SQL files in order a
 
 The public VE sample-data preview accepts `estatembo` by verifying the entered test password through the existing owner sign-in and then shows Esther's staff profile. It stores only the preview session marker, never the owner access token. This is a preview-only alias; before live use, provision Esther's own verified authentication identity and staff permissions.
 
+The preview also accepts `marthakunda` (Martha Kunda, Auditor) the same way. Auditor is a view-only role: dashboard and departments, no KPI entry, scorecards or administration. It is a preview-only alias too; before live use, provision her own verified authentication identity and read-only memberships.
+
 ## 7. Deploy on the VPS
 
 Build with `VITE_BASE_PATH=/vhpms/`. Publish `dist/` as a new release and keep the previous one.

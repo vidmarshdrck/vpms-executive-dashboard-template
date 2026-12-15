@@ -17,6 +17,7 @@ import {
   canSee,
   entryDepartment,
   isViewOnly,
+  scopedDepartment,
 } from './directory.js'
 
 test('shadrickvidmar is the owner with Administrator, General Manager, and HRD', () => {
@@ -134,4 +135,18 @@ test('footer credits VIDMΛR in Vidmar blue and does not say Vidmar Holdings', (
   for (const source of [shell, donut]) {
     assert.equal(/\b(draft|demo|sample|placeholder|proposed)\b/i.test(source), false)
   }
+})
+
+test('auditor is a view-only leadership role with no admin, entry or scorecard editing', () => {
+  const auditor = findAccount('marthakunda')
+  assert.deepEqual(auditor.roles, ['auditor'])
+  assert.equal(roleLabel('auditor'), 'Auditor')
+  assert.equal(homeView(auditor), 'gm')
+  assert.equal(isViewOnly(auditor), true)
+  assert.equal(scopedDepartment(auditor), null)
+  assert.deepEqual(managementLinks(auditor).map((link) => link.id), ['gm', 'departments'])
+  assert.deepEqual(adminLinks(auditor), [])
+  assert.equal(canSee(auditor, 'kpi'), false)
+  assert.equal(canSee(auditor, 'scorecards'), false)
+  assert.equal(canSee(auditor, 'admin-users'), false)
 })

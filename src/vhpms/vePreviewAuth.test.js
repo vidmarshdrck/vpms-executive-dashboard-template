@@ -19,3 +19,15 @@ test('Esther preview login rejects a password rejected by authentication', async
   assert.equal(denied.ok, false)
   assert.equal(denied.user, undefined)
 })
+
+test('Martha preview login signs in as the view-only auditor through existing authentication', async () => {
+  const calls = []
+  const result = await signInVePreview('MarthaKunda', 'entered-test-secret', async (username, password) => {
+    calls.push({ username, password })
+    return { ok: true, user: { username, name: 'Owner' }, token: 'owner-token' }
+  })
+  assert.deepEqual(calls, [{ username: 'shadrickvidmar', password: 'entered-test-secret' }])
+  assert.equal(result.user.username, 'marthakunda')
+  assert.deepEqual(result.user.roles, ['auditor'])
+  assert.equal(result.token, undefined)
+})
