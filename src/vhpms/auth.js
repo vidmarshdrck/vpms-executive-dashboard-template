@@ -2,6 +2,28 @@ import { createClient } from '@supabase/supabase-js'
 import { OWNER_USERNAME, accountList, accountRoles, findAccount, isActiveAccount, withCurrentRole } from './directory.js'
 
 const SESSION_KEY = 'vhpms-session'
+let browserAuthClient = null
+let browserAuthProject = ''
+
+function persistentAuthClient(url, key) {
+  const project = `${url}|${key}`
+  if (!browserAuthClient || browserAuthProject !== project) {
+    browserAuthClient = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+    browserAuthProject = project
+  }
+  return browserAuthClient
+}
+
+export function observeAuthSession(onToken, env = import.meta.env, factory = null) {
+  if (env.VITE_VHPMS_AUTH_URL || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_KEY) return () => {}
+  const client = factory
+    ? factory(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+    : persistentAuthClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY)
+  const { data } = client.auth.onAuthStateChange((event, session) => {
+    if (['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED'].includes(event) && session?.access_token) onToken(session.access_token)
+  })
+  return () => data.subscription.unsubscribe()
+}
 
 export function emailFor(username, env = {}) {
   const key = String(username || '').trim().toLowerCase()
@@ -91,8 +113,9 @@ export async function signIn(username, password, options = {}) {
   const key = String(env.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim()
   if (url && key && email) {
     try {
-      const factory = options.createClient || createClient
-      const client = factory(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+      const client = options.createClient
+        ? options.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+        : persistentAuthClient(url, key)
       const result = await client.auth.signInWithPassword({ email, password: pass })
       const session = result?.data?.session
       const signedIn = result?.data?.user

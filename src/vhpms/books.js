@@ -2,7 +2,7 @@ export const BLUE_PALETTE = ['#0A2F66', '#5B93D6', '#1454c0', '#8FB4E3', '#1E4E8
 export const STATUS_COLORS = { Paid: '#15803D', Pending: '#A16207', Overdue: '#B91C1C' }
 
 export const BUSINESS_SEED = [
-  { id: 've', name: 'Vidmar Entertainment (VE)', code: 'VE', active: true },
+  { id: 've', name: 'Vidmar Entertainment', code: 'VE', active: true },
   { id: 'vai', name: 'Vidmar AI (VAI)', code: 'VAI', active: true },
   { id: 'rez', name: 'Real Estate Zambia (REZ)', code: 'REZ', active: true },
   { id: 'bsg', name: 'BSG Trades', code: 'BSG', active: true },

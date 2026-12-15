@@ -5,6 +5,7 @@ export const ROLE_LABELS = {
   gm: 'General Manager',
   hrd: 'HRD',
   board: 'Board',
+  auditor: 'Auditor',
   dept_head: 'Department head',
   staff: 'Staff',
 }
@@ -21,6 +22,8 @@ export const ACCOUNTS = [
   { username: 'nathan', name: 'Nathan', role: 'staff', dept: 'hr', agent: true },
   { username: 'daniel', name: 'Daniel', role: 'staff', dept: 'procurement', agent: true },
   { username: 'caleb', name: 'Caleb', role: 'staff', dept: 'safety', agent: true },
+  { username: 'estatembo', name: 'Esther Tembo', role: 'staff', dept: 'operations', unit: 'VE', title: 'Customer Service Manager' },
+  { username: 'marthakunda', name: 'Martha Kunda', role: 'auditor' },
 ]
 
 export function roleLabel(role) {
@@ -74,7 +77,7 @@ export function canDisable(username) {
 export function homeView(user) {
   if (!user) return 'login'
   const roles = effectiveRoles(user)
-  if (roles.some((role) => ['admin', 'gm', 'board'].includes(role))) return 'gm'
+  if (roles.some((role) => ['admin', 'gm', 'board', 'auditor'].includes(role))) return 'gm'
   if (roles.includes('hrd')) return 'hr'
   if (roles.some((role) => role === 'dept_head' || role === 'staff') && user.dept) return 'department'
   return 'gm'
@@ -83,7 +86,7 @@ export function homeView(user) {
 export function managementLinks(user) {
   const roles = effectiveRoles(user)
   const links = []
-  const leadership = roles.some((role) => ['gm', 'admin', 'board'].includes(role))
+  const leadership = roles.some((role) => ['gm', 'admin', 'board', 'auditor'].includes(role))
   const departmentUser = roles.some((role) => role === 'dept_head' || role === 'staff') && user?.dept
   if (leadership) links.push({ id: 'gm', label: 'Dashboard', icon: 'dashboard' })
   if (leadership || roles.includes('hrd')) links.push({ id: 'departments', label: 'Departments', icon: 'building' })
@@ -137,7 +140,7 @@ export function canSee(user, view) {
 
 export function scopedDepartment(user) {
   const roles = effectiveRoles(user)
-  if (roles.some((role) => ['admin', 'gm', 'board'].includes(role))) return null
+  if (roles.some((role) => ['admin', 'gm', 'board', 'auditor'].includes(role))) return null
   if (roles.includes('hrd')) return 'hr'
   if ((roles.includes('dept_head') || roles.includes('staff')) && user?.dept) return user.dept
   return null
@@ -149,11 +152,11 @@ export function entryDepartment(user) {
 
 export function isViewOnly(user) {
   const roles = effectiveRoles(user)
-  return roles.length > 0 && roles.every((role) => role === 'board')
+  return roles.length > 0 && roles.every((role) => role === 'board' || role === 'auditor')
 }
 
 export function roleLine(user) {
-  const role = effectiveRoles(user).map(roleLabel).join(', ')
+  const role = user?.title || effectiveRoles(user).map(roleLabel).join(', ')
   const extra = [user?.unit, user?.agent ? 'AI agent' : null].filter(Boolean)
   return extra.length ? `${role} · ${extra.join(' · ')}` : role
 }

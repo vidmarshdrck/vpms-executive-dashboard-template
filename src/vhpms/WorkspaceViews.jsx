@@ -12,7 +12,7 @@ function CalendarPage({ state, save }) {
   const tasks = state.tasks || []
   return (
     <div className="wrap">
-      <SlideTabs label="Calendar sections" tabs={['Calendar', 'Weekly priorities']}>
+      <SlideTabs label="Calendar sections" tabs={['Calendar', 'Weekly priorities']} persistKey="vhpms-calendar-tab">
         <section className="card">
           <div className="card-head">
             <h2>{month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h2>

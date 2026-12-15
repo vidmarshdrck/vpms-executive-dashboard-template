@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { glanceFromVe } from './businessSources.js'
 import {
   AGENT_COLUMNS, BANK_ACCOUNT_COLUMNS, BANK_TXN_COLUMNS, CUSTOMER_COLUMNS, EXPENSE_COLUMNS, FAMILY_COLUMNS, MARKETING_COLUMNS, ORDER_COLUMNS, PRODUCT_COLUMNS, SPEND_COLUMNS,
-  COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber,
+  COPY, activeCustomerCount, buildWorkspace, classifyResult, createVeClient, customerResultMessage, customersDue, fetchVeWorkspace, filterCustomers, filterFunds, financeSummary, formatK, fundMovements, fundsByMonth, fundsGrouped, fundsInPeriod, lastFourDigits, moneySoFar, ownerLifetimeValues, paymentAccounts, receivedInPeriod, seatedCustomerIds, subscriptionsThisWeek, sumReceived, weekStart, weeklyBudget, whatsappHref, whatsappNumber,
 } from './veData.js'
 
 const TODAY = '2026-11-08'
@@ -32,6 +33,42 @@ const accounts = [
   { fid: 9, product: 'Apple Music', due_date: null, paid_status: 'Unpaid', slots_total: 5, slots_taken: 0 },
 ]
 
+test('owner LTV combines product families and keeps historical linked payments after a slot is emptied', () => {
+  const model = buildWorkspace(sources({
+    familyAccounts: { access: 'ok', rows: [
+      { fid: 301, aaid: 'FV301', product: 'Netflix', slots_total: 5, slots_taken: 0 },
+      { fid: 302, aaid: 'FV301', product: 'Spotify', slots_total: 5, slots_taken: 0 },
+      { fid: 303, aaid: 'FV302', product: 'Netflix', slots_total: 5, slots_taken: 0 },
+    ] },
+    accountAgents: { access: 'ok', rows: [{ aaid: 'FV301', name: 'Owner A' }, { aaid: 'FV302', name: 'Owner B' }] },
+    orders: { access: 'ok', rows: [
+      { oid: 'O1', date: '2026-11-01', amount: 200, product: 'Netflix', family_account_id: 301, transaction_id: 'PAID-1' },
+      { oid: 'O2', date: '2026-11-02', amount: 110, product: 'Spotify', family_account_id: 302, transaction_id: 'PAID-2' },
+      { oid: 'O3', date: '2026-11-02', amount: 80, product: 'Netflix', transaction_id: 'UNLINKED' },
+    ] },
+    bankAccounts: { access: 'ok', rows: [{ id: 'bank', currency: 'ZMW' }] },
+    bankTransactions: { access: 'ok', rows: [
+      { id: 1, account_id: 'bank', txn_date: '2026-11-01', amount: 200, reference: 'PAID-1', family_account_id: 301 },
+    ] },
+  }), TODAY)
+  assert.deepEqual(model.accounts.map((row) => [row.id, row.agentId, row.ownerLtv]), [
+    ['301', 'FV301', 310], ['302', 'FV301', 310], ['303', 'FV302', null],
+  ])
+  assert.equal(model.accounts[0].members.length, 0)
+})
+
+test('owner LTV only attributes an untagged bank payment when its matching family owner is unambiguous', () => {
+  const owners = [{ id: '301', agentId: 'FV301' }, { id: '302', agentId: 'FV301' }, { id: '303', agentId: 'FV302' }]
+  const bank = [{ amount: 290, reference: 'COMBO', date: '2026-11-02' }, { amount: 100, reference: 'SHARED', date: '2026-11-02' }]
+  const source = [
+    { amount: 180, familyAccountId: '301', reference: 'COMBO', date: '2026-11-02' },
+    { amount: 110, familyAccountId: '302', reference: 'COMBO', date: '2026-11-02' },
+    { amount: 50, familyAccountId: '301', reference: 'SHARED', date: '2026-11-02' },
+    { amount: 50, familyAccountId: '303', reference: 'SHARED', date: '2026-11-02' },
+  ]
+  assert.deepEqual([...ownerLifetimeValues(owners, bank, source)], [['FV301', 290]])
+})
+
 test('family accounts map connected names and leave email blank when none is stored', () => {
   const model = buildWorkspace(sources({
     familyAccounts: { access: 'ok', rows: accounts, message: '' },
@@ -39,7 +76,7 @@ test('family accounts map connected names and leave email blank when none is sto
   }), TODAY)
   assert.equal(model.activeAccounts.length, 1)
   assert.equal(model.inactiveAccounts.length, 2)
-  assert.equal(model.activeAccounts[0].plan, 'Netflix')
+  assert.equal(model.activeAccounts[0].plan, 'Netflix 4KHD')
   assert.equal(model.activeAccounts[0].owner, 'Not recorded')
   assert.equal(model.activeAccounts[0].agent, '')
   assert.equal(model.activeAccounts[0].members[0].name, 'Amara Banda')
@@ -57,7 +94,7 @@ test('family accounts map connected names and leave email blank when none is sto
   }), TODAY)
   assert.equal(blankName.activeAccounts[0].owner, 'Not recorded')
   assert.equal(blankName.activeAccounts[0].agent, '')
-  assert.equal(JSON.stringify(named).includes('agent@example.com'), false)
+  assert.equal(named.activeAccounts[0].email, 'agent@example.com')
   assert.equal(model.activeAccounts[0].names, 'Amara Banda, Lombe Phiri')
   assert.equal(model.activeAccounts[0].email, '')
   assert.equal(model.inactiveAccounts.find((account) => account.id === '8').members[0].unmatched, true)
@@ -95,7 +132,7 @@ test('customers, orders, and expenses keep the fields the pages show', () => {
       { id: 5, date: '2026-11-11', amount: 80, category: 'Spotify', status: 'Paid', payee: 'Spotify' },
     ] },
   }), TODAY)
-  assert.equal(model.customers[0].products, 'Netflix, Spotify')
+  assert.equal(model.customers[0].products, 'Netflix 4KHD, Spotify')
   assert.equal(model.customers[0].totalSpent, 1500.5)
   assert.equal(model.customers[1].dueDate, 'Not dated')
   assert.equal(model.income[0].title, 'Amara Banda')
@@ -103,7 +140,7 @@ test('customers, orders, and expenses keep the fields the pages show', () => {
   assert.equal(model.income[0].kind, 'income')
   assert.deepEqual(financeSummary(model.income, model.expenses, { orders: 'ok', expenses: 'ok' }), { expenses: 110, income: 120.5, balance: 10.5, profit: 10.5 })
   assert.equal(financeSummary([], [], { orders: 'blocked', expenses: 'ok' }).balance, null)
-  assert.deepEqual(model.incomeCategories.map((row) => row.name), ['Netflix'])
+  assert.deepEqual(model.incomeCategories.map((row) => row.name), ['Netflix 4KHD'])
   assert.equal(weekStart('2026-11-04'), '2026-11-02')
   assert.equal(weekStart('2026-11-11'), '2026-11-09')
   assert.deepEqual(weeklyBudget(model.expenses).map((week) => [week.week, week.total]), [['2026-11-02', 30], ['2026-11-09', 80]])
@@ -111,6 +148,28 @@ test('customers, orders, and expenses keep the fields the pages show', () => {
   assert.equal(packed.includes('REF-SECRET'), false)
   assert.equal(packed.includes('secret.example'), false)
   assert.equal(packed.includes('cash'), false)
+})
+
+test('overview follows edited fund amounts and counts linked source records once', () => {
+  const base = sources({
+    orders: { access: 'ok', rows: [
+      { oid: 'o1', date: '2026-11-08', amount: 120, product: 'Netflix', transaction_id: 'PAY-1' },
+      { oid: 'o2', date: '2026-11-08', amount: 25, product: 'Spotify', transaction_id: 'PAY-2' },
+    ] },
+    expenses: { access: 'ok', rows: [{ id: 1, date: '2026-11-07', amount: 30, category: 'Netflix', transaction_id: 'COST-1' }] },
+    bankAccounts: { access: 'ok', rows: [{ id: 'fnb', label: 'FNB', currency: 'ZMW' }] },
+    bankTransactions: { access: 'ok', rows: [
+      { id: 1, account_id: 'fnb', txn_date: '2026-11-08', amount: 160, reference: 'PAY-1', category: 'Netflix' },
+      { id: 2, account_id: 'fnb', txn_date: '2026-11-09', amount: -45, reference: 'COST-1', category: 'Netflix' },
+      { id: 3, account_id: 'fnb', txn_date: '2026-11-08', amount: 1000, reference: 'MOVE-1', category: 'transfer_in' },
+    ] },
+  })
+  const before = buildWorkspace(base, TODAY)
+  assert.deepEqual(before.overview.finance, { income: 185, expenses: 45, balance: 140, profit: 140 })
+  assert.equal(glanceFromVe(before).incomeRows.reduce((sum, row) => sum + row.amount, 0), 185)
+  const after = buildWorkspace({ ...base, bankTransactions: { access: 'ok', rows: base.bankTransactions.rows.map((row) => row.id === 1 ? { ...row, amount: 200 } : row) } }, TODAY)
+  assert.deepEqual(after.overview.finance, { income: 225, expenses: 45, balance: 180, profit: 180 })
+  assert.equal(glanceFromVe(after).incomeRows.reduce((sum, row) => sum + row.amount, 0), 225)
 })
 
 test('funds filter, month graph, posts, and CAC use only returned rows', () => {
@@ -169,9 +228,9 @@ test('customer search and WhatsApp links use the stored phone', () => {
   assert.equal(whatsappNumber(''), '')
   const href = whatsappHref(rows[0])
   assert.match(href, /^https:\/\/wa\.me\/260977000111\?text=/)
-  assert.match(decodeURIComponent(href), /Amara Banda/)
-  assert.match(decodeURIComponent(href), /Netflix/)
-  assert.match(decodeURIComponent(href), /2026-12-05/)
+  assert.match(decodeURIComponent(href), /Heyy movie lover/)
+  assert.match(decodeURIComponent(href), /Netflix 4KHD/)
+  assert.match(decodeURIComponent(href), /profile active and connected/)
   assert.equal(whatsappHref(rows[1]), '')
 })
 
@@ -194,12 +253,16 @@ test('the authenticated read lists safe columns and drops a secret if one is ret
   }
   const client = { from, schema() { return { from } } }
   let options
+  let partial
   const model = await fetchVeWorkspace({
     env: { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'publishable' },
     token: 'owner-token',
     today: TODAY,
+    onPartial: (value) => { partial = value },
     createClient: (url, key, next) => { options = { url, key, next }; return client },
   })
+  assert.equal(partial.access.familyAccounts, 'ok')
+  assert.equal(partial.access.marketing, 'loading')
   assert.equal(options.url, 'https://example.supabase.co')
   assert.equal(await options.next.accessToken(), 'owner-token')
   assert.equal(options.next.global.headers.Authorization, 'Bearer owner-token')
@@ -238,7 +301,7 @@ test('bank projection uses transaction prices and leaves an inactive plan out', 
   assert.equal(model.bankTransactions[0].balance, 36.67)
   assert.equal(model.bankTransactions[0].origAmountUsd, 15.99)
   assert.equal(model.products[0].price, 9999)
-  assert.deepEqual(model.budget.lines.map((line) => line.plan), ['Netflix'])
+  assert.deepEqual(model.budget.lines.map((line) => line.plan), ['Netflix 4KHD'])
   assert.equal(model.budget.lines[0].unitUsd, 15.99)
   assert.equal(model.budget.fx.rate, 25)
   assert.equal(model.budget.projection, 399.75)
@@ -275,13 +338,15 @@ test('payment accounts keep only stored rows and the last four digits', () => {
 test('funds group by month and date inside the selected period', () => {
   const rows = fundMovements(
     [{ id: 'in-1', date: '2026-11-08', title: 'Amara Banda', category: 'Netflix', amount: 120 }],
-    [{ id: 'out-1', date: '2026-10-04', title: 'Airtel', category: 'Airtime', amount: 30 }, { id: 'out-2', date: '2026-11-08', title: 'Netflix', category: 'Netflix', amount: 15 }],
+    [{ id: 'out-1', date: '2026-10-04', title: 'Airtel', category: 'Airtime', amount: 30 }, { id: 'out-2', date: '2026-11-08', title: 'Netflix', category: 'Netflix', amount: 15, months: 3 }],
   )
   const november = fundsInPeriod(rows, { year: 2026, from: 11, to: 11 })
   assert.deepEqual(november.map((row) => row.id), ['in-1', 'out-2'])
+  assert.equal(rows.find((row) => row.id === 'out-2').months, 3)
+  assert.equal(rows.find((row) => row.id === 'out-1').months, undefined)
   const grouped = fundsGrouped(november)
   assert.equal(grouped[0].label, 'November 2026')
-  assert.deepEqual(grouped[0].dates[0].rows.map((row) => row.description), ['Amara Banda · Netflix', 'Netflix'])
+  assert.deepEqual(grouped[0].dates[0].rows.map((row) => row.description), ['Netflix', 'Amara Banda · Netflix'])
   assert.equal(formatK(80), 'K 80.00')
   assert.equal(formatK(930.75), 'K 930.75')
   assert.equal(formatK(-45), `${'\u2212'}K 45.00`)
@@ -303,7 +368,7 @@ test('weekly subscriptions and overview counts use the stored rows', () => {
   }), TODAY)
   const week = subscriptionsThisWeek(model.accounts, model.products, model.budget, TODAY)
   assert.equal(week.lines.length, 1)
-  assert.equal(week.lines[0].plan, 'Netflix')
+  assert.equal(week.lines[0].plan, 'Netflix 4KHD')
   assert.equal(week.lines[0].owner, 'Twaambo Banda')
   assert.equal(week.lines[0].amount, 150)
   assert.equal(week.total, 150)
@@ -314,4 +379,18 @@ test('weekly subscriptions and overview counts use the stored rows', () => {
   assert.equal(moneySoFar([{ id: 'usd', currency: 'USD', openingBalance: 5 }, { id: 'zmw', currency: 'ZMW', openingBalance: 10 }], [], { bankAccounts: 'ok', bankTransactions: 'ok' }, '2026-12-31'), 'USD 5.00 · K 10.00')
   assert.equal(moneySoFar([], [], { bankAccounts: 'blocked', bankTransactions: 'ok' }, '2026-12-31'), null)
   assert.equal(moneySoFar([], [], { bankAccounts: 'empty', bankTransactions: 'empty' }, '2026-12-31'), '')
+})
+
+test('family slots expose the paid combo products, due date, and one fixed discount', () => {
+  const model = buildWorkspace(sources({
+    familyAccounts: { access: 'ok', rows: [{ fid: 10, aaid: 'FV301', product: 'Netflix', slots_total: 5, slots_taken: 1, slot_1: 'C1' }] },
+    customers: { access: 'ok', rows: [{ cid: 'C1', name: 'Amara', products: ['Netflix', 'Spotify'], status: 'CONNECTED', due_date: '2026-12-01' }] },
+    orders: { access: 'ok', rows: [
+      { oid: 'O1', cid: 'C1', date: '2026-11-03', amount: 280, product: 'Netflix', months: 2, transaction_id: 'COMBO-1' },
+      { oid: 'O2', cid: 'C1', date: '2026-11-03', amount: 160, product: 'Spotify', months: 2, transaction_id: 'COMBO-1' },
+    ] },
+  }), TODAY)
+  assert.deepEqual(model.accounts[0].members[0].paidProducts, ['Netflix 4KHD', 'Spotify'])
+  assert.equal(model.accounts[0].members[0].dueDate, '2027-01-03')
+  assert.equal(model.accounts[0].members[0].comboDiscount, 20)
 })

@@ -6,7 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {createRequire} from 'node:module'
 const require=createRequire(import.meta.url)
 const bundle=await build({stdin:{contents:"export {default as VeWorkspace} from './src/vhpms/VeWorkspace.jsx'",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',jsx:'automatic',packages:'external',loader:{'.css':'empty'}})
-const code=bundle.outputFiles[0].text.replace(/from "([^"]+)"/g,(_,n)=>`from "file://${require.resolve(n)}"`)
+const code=bundle.outputFiles[0].text.replace(/from "(@?[a-z][a-z0-9@/.-]*)"/g,(_,n)=>`from "file://${require.resolve(n)}"`)
 const {VeWorkspace}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 import {buildWorkspace,emptySources} from './veData.js'
 
