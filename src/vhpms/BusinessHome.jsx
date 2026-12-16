@@ -27,6 +27,6 @@ export function BusinessHome({ books, businessId, onChange, token = '' }) {
   const business = books.businesses.find((item) => item.id === businessId)
   if (!business) return <BusinessList books={books} onOpen={() => {}} />
   if (business.id === 've') return <VeWorkspace business={business} token={token} />
-  if (business.id === 'bsg') return <BusinessWorkspace business={business} token={token} extraTabs={['Trades']} extraPages={[<div key="trades"><BsgTrades token={token} /></div>]} />
+  if (business.id === 'bsg') return <BusinessWorkspace business={business} token={token} extraTabs={['Backtesting']} extraPages={[<div key="backtesting"><BsgTrades token={token} /></div>]} />
   return <BusinessWorkspace business={business} token={token} />
 }
