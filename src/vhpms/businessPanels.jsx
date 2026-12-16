@@ -62,7 +62,7 @@ function SectionHeading({ icon, children }) {
   return <h2 className="section-title"><NavIcon name={icon} />{children}</h2>
 }
 
-function Stat({ label, value, quiet = false, negative = false }) {
+export function Stat({ label, value, quiet = false, negative = false }) {
   return <section className="card"><div className="card-body"><div className={`stat-num kpi-figure${negative ? ' money-neg' : ''}${quiet ? ' is-quiet' : ''}`}>{value}</div><div className="stat-desc">{label}</div></div></section>
 }
 
@@ -76,7 +76,7 @@ function StatusChip({ value }) {
   return <span className={`chip ${tone}`}>{value}</span>
 }
 
-function DataTable({ columns, rows, empty }) {
+export function DataTable({ columns, rows, empty }) {
   return (
     <div className="tbl-scroll">
       <table className="data">
