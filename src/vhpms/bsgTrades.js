@@ -3,7 +3,9 @@ import { COPY, createVeClient, readScopedTable } from './veData.js'
 // Paper trades from the SPY 2DTE put spread scanner
 // (vidmarholdings: Agents/Specialist Agents/boaz_finance.agent/options_bots/spy_2dte).
 // Kept apart from boaz.paper_trades (TTrades forex) so the cohorts never mix.
-export const OPTIONS_TRADES_TABLE = { schema: 'boaz', table: 'options_paper_trades' }
+// The boaz schema is not exposed to the API, so this reads the view
+// public.boaz_options_paper_trades (security invoker: the table's RLS still applies).
+export const OPTIONS_TRADES_TABLE = { schema: 'public', table: 'boaz_options_paper_trades' }
 
 export const OPTIONS_TRADE_COLUMNS = [
   'id', 'trade_ref', 'strategy', 'mode', 'status', 'open_ts', 'expiry',

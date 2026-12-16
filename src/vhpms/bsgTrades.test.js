@@ -30,19 +30,23 @@ test('open trades sort first, then newest', () => {
   assert.deepEqual(sorted.map((trade) => trade.id), ['a', 'b', 'c'])
 })
 
-test('reads boaz.options_paper_trades with the session token', async () => {
+test('reads the public.boaz_options_paper_trades view with the session token', async () => {
   const calls = []
   const query = {
     select(columns) { calls.push(['select', columns]); return this },
     order(column) { calls.push(['order', column]); return this },
     range() { return Promise.resolve({ data: [WIN, OPEN], error: null }) },
   }
-  const client = { schema(name) { calls.push(['schema', name]); return { from(table) { calls.push(['from', table]); return query } } } }
+  const client = {
+    schema(name) { calls.push(['schema', name]); return this },
+    from(table) { calls.push(['from', table]); return query },
+  }
   const env = { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'pk' }
   const out = await fetchOptionTrades({ env, token: 't', createClient: () => client })
   assert.equal(out.access, 'ok')
   assert.deepEqual(out.trades.map((trade) => trade.id), ['a', 'b'])
-  assert.deepEqual(calls.slice(0, 2), [['schema', 'boaz'], ['from', 'options_paper_trades']])
+  assert.deepEqual(calls[0], ['from', 'boaz_options_paper_trades'])
+  assert.ok(!calls.some(([kind]) => kind === 'schema'))
 })
 
 test('signed out, unconnected and empty states say so plainly', async () => {
