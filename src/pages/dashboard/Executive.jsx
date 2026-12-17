@@ -16,6 +16,7 @@ import { PerspectiveScore } from '../../components/ui/Scorecard.jsx'
 import { TONE_LABEL, classifyKpi } from '../../lib/kpiThresholds.js'
 import { useReportingPeriod } from '../../lib/ReportingPeriodContext.jsx'
 import { quartersInTimeframe } from '../../lib/reportingPeriod.js'
+import { revenueGrowth, explainRevenueGrowth } from '../../lib/revenueGrowth.js'
 import {
   AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, Clock, Minus,
   ShieldCheck, TrendingUp, Users, Wrench,
@@ -122,6 +123,12 @@ export default function Executive() {
   const totalActualRevenue = reportedRevenue.reduce((sum, row) => sum + row.actual, 0)
   const totalTargetRevenue = reportedRevenue.reduce((sum, row) => sum + row.target, 0)
 
+  // Growth or degrowth for the selected period, with one plain line under the
+  // summary towers saying how it is worked out (see lib/revenueGrowth.js).
+  const growth = revenueGrowth(quarterlyRevenue, selectedQuarters)
+  const growthExplanation = explainRevenueGrowth(growth, (v) => formatKwacha(v, true))
+  const growthTone = growth.status === 'growth' ? 'text-[#15803D]' : growth.status === 'degrowth' ? 'text-[#B42318]' : 'text-slate-500'
+
   return <div className="space-y-6 animate-fade-in">
     <section className="vpms-gradient rounded-xl p-5 sm:p-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -135,6 +142,10 @@ export default function Executive() {
           </div>
         </div>
       </div>
+      <p className="mt-4 text-xs text-slate-600" title="Growth = actual revenue in the selected quarters minus actual revenue in the same number of quarters just before them. Growth % = that difference divided by the earlier figure. Only reported quarters count; demo figures are left out.">
+        <span className="font-bold uppercase tracking-[.1em] text-[10px] text-slate-500 mr-2">How growth is worked out</span>
+        <span className={growthTone}>{growthExplanation}</span>
+      </p>
     </section>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {PERSPECTIVES.map((p) => (
